@@ -1,0 +1,100 @@
+name: build
+
+# Builds the SPKs with SynoCommunity's own spksrc toolchain, from the recipe in recipe/ (the same layout as spksrc), one SPK per
+# CPU family. Pull requests and pushes prove it still builds and the tests pass. Pushing a tag like v1.0-1 (= SPK_VERS-SPK_REV
+# in recipe/spk/wetty-exts/Makefile) also publishes a GitHub release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # spksrc commit the recipe is built against (a SynoCommunity/spksrc master commit)
+  SPKSRC_REF: 4ecb4ba938ce05b3632779f99b6b301c6cadaeea
+
+jobs:
+  build:
+    name: build ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - {arch: x64,     elf: "x86-64"}
+          - {arch: aarch64, elf: "ARM aarch64"}
+          - {arch: armv7,   elf: "ARM, EABI5"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The tag must match the recipe version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          vers=$(sed -n 's/^SPK_VERS *= *//p' recipe/spk/wetty-exts/Makefile)
+          rev=$(sed -n 's/^SPK_REV *= *//p' recipe/spk/wetty-exts/Makefile)
+          grep -q "^PKG_VERS = $vers\$" recipe/cross/wetty-exts/Makefile
+          [ "v$vers-$rev" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != v$vers-$rev"; exit 1; }
+      - name: Tests (PAM module, sshpass stand-in, root script)
+        if: matrix.arch == 'x64'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpam0g-dev
+          src/test/run-tests.sh
+          bash src/test/sshpass-tests.sh
+          bash test/seamless-root.test.sh
+      - name: Fetch spksrc and add the recipe
+        run: |
+          git init -q spksrc && cd spksrc
+          git fetch -q --depth 1 https://github.com/SynoCommunity/spksrc "$SPKSRC_REF"
+          git checkout -q FETCH_HEAD
+          cp -r ../recipe/cross/wetty-exts cross/wetty-exts
+          cp -r ../recipe/spk/wetty-exts spk/wetty-exts
+          ../recipe/seed-source.sh .
+      - name: Build (spksrc docker image)
+        run: |
+          docker run --rm -v "$PWD/spksrc:/spksrc" -w /spksrc/spk/wetty-exts -e GITHUB_TOKEN="${{ github.token }}" \
+            ghcr.io/synocommunity/spksrc:latest make arch-${{ matrix.arch }}-7.2
+          mkdir dist && cp spksrc/packages/wetty-exts_${{ matrix.arch }}-7.2_*.spk dist/
+          ls -l dist
+      - name: The module and the stand-in are for this CPU, and the root script is in the package
+        run: |
+          mkdir chk && tar -xOf dist/*.spk package.tgz | tar -xz -C chk
+          for f in lib/security/pam_dsm_session.so bin/sshpass; do
+            file "chk/$f" | tee -a elf.out; grep -q -- "${{ matrix.elf }}" <(file "chk/$f")
+          done
+          test -x chk/share/seamless.sh
+      - name: Package Center description is translated, and the package needs WeTTY
+        run: |
+          tar -xOf dist/*.spk INFO > INFO.out
+          for l in chs fre ger ita jpn ptb rus spn; do grep -q "^description_$l=\"" INFO.out || { echo "missing description_$l in INFO"; exit 1; }; done
+          grep -q '^install_dep_packages="wetty>=' INFO.out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-${{ matrix.arch }}
+          path: dist/*
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: spk-*
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum *.spk | tee SHA256SUMS)
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            && gh release upload "$GITHUB_REF_NAME" dist/*.spk dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY" \
+            || gh release create "$GITHUB_REF_NAME" dist/*.spk dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+                 --title "WeTTY Extensions for DSM ${GITHUB_REF_NAME#v}" \
+                 --notes "Download the file for your CPU (x64 = Intel/AMD, aarch64 = 64-bit ARM, armv7 = 32-bit ARM), then Package Center > Manual Install. Needs the WeTTY package (4.2.1-3 or newer) and, after installing, one Task Scheduler task (the install wizard shows it). See CHANGELOG.md. Checksums in SHA256SUMS."

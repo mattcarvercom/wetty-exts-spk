@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0-1
+
+First release. Password-less sign-in for the [WeTTY](https://github.com/mattcarvercom/wetty-spk) package (4.2.1-3 or newer): the WeTTY window opens your shell with the DSM session you already have, without asking for your password again.
+
+- A PAM module (`lib/security/pam_dsm_session.so`) accepts the proof of a signed-in DSM session as the SSH login: only from 127.0.0.1 or ::1, only for the user that DSM's own `authenticate.cgi` confirms for that session. WeTTY's gate hands the proof to an `sshpass` stand-in (`bin/sshpass`) on a private socket, only for a session DSM confirms is signed in right now and that has a terminal open.
+- One Task Scheduler task (boot-up, user root; the install wizard shows it) adds one line to DSM's `/etc/pam.d/sshd` (before DSM's own rules, with a computed jump to DSM's success record; nothing is changed if the file does not look like DSM's) and re-applies it at every boot. DSM asks the administrator for their password when a root task is saved; nothing in this package can do that for you.
+- Hardening: root only loads and runs root-owned copies in `/usr/local/lib/wetty-exts`, refreshed only when the package version in DSM's own `INFO` changes. A file changed in the package folder later is never copied and never run as root.
+- Works with DSM's own sshd; with the OpenSSH package's sshd when its PAM can use DSM's modules. Without the setup, nothing changes: WeTTY asks for the password.
+- Install and uninstall wizards in 9 languages (machine-translated), documentation with recovery steps, and tests: 27 PAM module checks, 14 stand-in checks and 37 root-script checks (run in CI).
