@@ -86,7 +86,11 @@ not look like DSM's is left untouched. To remove it all, see *Undo* below.
   installed, so a file changed in the package folder after the upgrade does not match, and nothing is copied. A file changed in
   the package folder later is never copied and never run as root.
 - **Only from this NAS:** the module accepts a session proof only when the connection comes from 127.0.0.1 or ::1, so a stolen
-  session cookie cannot be turned into an SSH login from another machine.
+  session cookie cannot be turned into an SSH login from another machine. This is not a wall against something that already
+  runs on the NAS: another user's program, a container that uses the host's network, or an SSH user who may forward ports
+  (DSM allows that for root and admin) reaches sshd from 127.0.0.1 as well. Such a program still needs the cookie and token of
+  a live DSM session, which only the WeTTY gate and the SSH sign-in handle. Keep the NAS itself trustworthy: this package does
+  not protect it from its own users.
 - **Only a live session:** see *How it works* below; DSM itself is asked again at login.
 
 ### How it works
@@ -107,7 +111,8 @@ browser --HTTPS--> DSM nginx --> WeTTY gate --> WeTTY --> sshpass stand-in --> s
   asks the gate, over a private socket only WeTTY's package user can use, for
   the proof of the session of **the user named in the prompt**. The gate answers only when that user has a DSM session that
   **DSM confirms is signed in right now** and a terminal window open.
-- That proof is `DSM1|<cookies>|<token>|<your IP>`. The PAM module runs `authenticate.cgi` as root with it and accepts the login
+- That proof is `DSM1|id=<session>|<token>|<your IP>`: DSM's session cookie only (WeTTY 4.2.1-5 and newer; older versions
+  send all of the browser's DSM cookies, which this module accepts too). The PAM module runs `authenticate.cgi` as root with it and accepts the login
   only if DSM says the session belongs to the user who is logging in.
 - The module says "no" to anything that is not a proof and lets the rest of DSM's stack decide, so a normal password login is unchanged.
   A proof it refuses also goes on to the rest of DSM's stack, which records the failed login, but that stack is handed

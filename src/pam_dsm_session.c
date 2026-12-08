@@ -4,7 +4,10 @@
  * The "password" is not a password. It is a proof of an existing DSM session, handed over by the WeTTY gate, which
  * already holds the browser's DSM cookies, X-SYNO-TOKEN and client address:
  *
- *     DSM1|<Cookie header>|<X-SYNO-TOKEN>|<client IP>
+ *     DSM1|<cookies>|<X-SYNO-TOKEN>|<client IP>
+ *
+ * <cookies> is "id=<session>" from WeTTY 4.2.1-5 on (authenticate.cgi needs no other cookie); older versions send the whole
+ * Cookie header, which is accepted the same way.
  *
  * This module runs Synology's own session helper (authenticate.cgi, the one DSM web apps use) with exactly that
  * information, as root, and accepts the login only when DSM answers with the same user name that is logging in.
