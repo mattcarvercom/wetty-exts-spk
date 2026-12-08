@@ -110,6 +110,9 @@ browser --HTTPS--> DSM nginx --> WeTTY gate --> WeTTY --> sshpass stand-in --> s
 - That proof is `DSM1|<cookies>|<token>|<your IP>`. The PAM module runs `authenticate.cgi` as root with it and accepts the login
   only if DSM says the session belongs to the user who is logging in.
 - The module says "no" to anything that is not a proof and lets the rest of DSM's stack decide, so a normal password login is unchanged.
+  A proof it refuses also goes on to the rest of DSM's stack, which records the failed login, but that stack is handed
+  `DSM1|denied` in its place: the session cookie and token never go to `pam_winbind` or `pam_ldap`, which would pass them to
+  the directory server as a wrong password.
 
 ### Logs
 

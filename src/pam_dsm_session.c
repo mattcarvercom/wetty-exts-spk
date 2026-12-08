@@ -9,12 +9,14 @@
  * This module runs Synology's own session helper (authenticate.cgi, the one DSM web apps use) with exactly that
  * information, as root, and accepts the login only when DSM answers with the same user name that is logging in.
  * Anything else (no proof, a proof that is not valid, a proof for another user, a helper that fails or hangs) is refused.
- * It never accepts a real password, so it cannot be used to guess one.
+ * It never accepts a real password, so it cannot be used to guess one. A refused proof is replaced with "DSM1|denied" before
+ * DSM's other modules see it (see refuse_proof).
  *
  * Only the authentication, account and session entry points exist; the other PAM calls succeed without doing anything.
  */
 #define _GNU_SOURCE
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -34,6 +36,7 @@
 #include <security/pam_modules.h>
 
 #define DEFAULT_HELPER "/usr/syno/synoman/webman/authenticate.cgi"
+#define MARKER "DSM1|denied"
 #define MAX_PROOF 4096
 #define TIMEOUT_MS 5000
 
@@ -56,6 +59,41 @@ static int valid_user(const char *u)
 {
     /* DSM user names: letters, digits and . _ - (and @ for domain users); never empty, never starting with '-' */
     return clean(u, 255, "._-@", 0) && u[0] != '-';
+}
+
+/* In the child, before it runs the helper as root: close every descriptor from 3 up, so nothing sshd has open reaches it. Not
+ * close_range(): that needs Linux 5.9 and glibc 2.34, and DSM 7.2 still runs 4.4 kernels; a module that fails to load is just
+ * skipped (the line starts with '-'), which would quietly end the password-less sign-in. */
+static void close_from_3(void)
+{
+    DIR *d = opendir("/proc/self/fd");
+    if (d) {
+        int dfd = dirfd(d);
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            char *end;
+            long fd = strtol(e->d_name, &end, 10);
+            if (*end == 0 && end != e->d_name && fd >= 3 && fd != dfd)
+                close((int)fd);
+        }
+        closedir(d);
+        return;
+    }
+    long max = sysconf(_SC_OPEN_MAX);
+    if (max < 64 || max > 65536)
+        max = 65536;
+    for (long fd = 3; fd < max; fd++)
+        close((int)fd);
+}
+
+/* A refused session proof goes on to the rest of DSM's stack (pam_unix, pam_winbind, pam_ldap), which then fails and logs it,
+ * as it should. But those modules would get the proof as the password, and pam_winbind and pam_ldap would send it to the
+ * directory server: the DSM session cookie and token, in a server's log, counted as a wrong password. So the password they are
+ * given (PAM_AUTHTOK) is replaced with the marker first. The proof is not used after this. */
+static int refuse_proof(pam_handle_t *pamh)
+{
+    pam_set_item(pamh, PAM_AUTHTOK, MARKER);
+    return PAM_AUTH_ERR;
 }
 
 /* Ask authenticate.cgi who owns this session. Returns 1 and fills user when DSM names a user. */
@@ -84,8 +122,7 @@ static int ask_dsm(pam_handle_t *pamh, const char *helper, const char *cookie, c
             dup2(nul, 2);
         }
         dup2(fds[1], 1);
-        for (int fd = 3; fd < 64; fd++)
-            close(fd);
+        close_from_3();
         char *argv[] = {(char *)helper, NULL};
         execve(helper, argv, envp);
         _exit(127);
@@ -173,50 +210,55 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc, cons
     const char *tok = NULL;
     if (pam_get_authtok(pamh, PAM_AUTHTOK, &tok, NULL) != PAM_SUCCESS || !tok)
         return PAM_AUTH_ERR;
-    if (strcmp(tok, "DSM1|denied") == 0) {
+    if (strcmp(tok, MARKER) == 0) {
         /* sent by wetty-askpass when the WeTTY gate has no signed-in session for this user; refusing it here is what puts
          * a "failed to sign in" record in DSM's Log Center (through pam_syno_log_fail, which follows in the stack) */
         pam_syslog(pamh, LOG_NOTICE, "refused: the WeTTY gate has no signed-in DSM session for %s", user);
         return PAM_AUTH_ERR;
     }
-    if (strncmp(tok, "DSM1|", 5) != 0 || strlen(tok) > MAX_PROOF) {
+    if (strncmp(tok, "DSM1|", 5) != 0) {
         pam_syslog(pamh, LOG_NOTICE, "refused: not a DSM session proof (user %s)", user);
-        return PAM_AUTH_ERR;
+        return PAM_AUTH_ERR; /* a real password: DSM's own modules check it as usual */
+    }
+    if (strlen(tok) > MAX_PROOF) {
+        pam_syslog(pamh, LOG_NOTICE, "refused: not a DSM session proof (user %s)", user);
+        return refuse_proof(pamh);
     }
     if (!from_this_nas(pamh)) {
         pam_syslog(pamh, LOG_WARNING, "refused: a DSM session proof from outside this NAS (user %s)", user);
-        return PAM_AUTH_ERR;
+        return refuse_proof(pamh);
     }
 
     char buf[MAX_PROOF + 1];
     snprintf(buf, sizeof buf, "%s", tok + 5);
     char *cookie = buf, *sep1 = strchr(cookie, '|');
-    if (!sep1)
-        return PAM_AUTH_ERR;
-    *sep1 = 0;
-    char *token = sep1 + 1, *sep2 = strchr(token, '|');
-    if (!sep2)
-        return PAM_AUTH_ERR;
-    *sep2 = 0;
-    char *ip = sep2 + 1;
-    if (strchr(ip, '|'))
-        return PAM_AUTH_ERR;
-
-    if (!clean(cookie, MAX_PROOF - 300, "_=;.%+/-:", 1) || !clean(token, 200, "_.-", 0) || !clean(ip, 64, ".:", 0)) {
+    char *token = NULL, *sep2 = NULL, *ip = NULL;
+    if (sep1) {
+        *sep1 = 0;
+        token = sep1 + 1;
+        sep2 = strchr(token, '|');
+    }
+    if (sep2) {
+        *sep2 = 0;
+        ip = sep2 + 1;
+    }
+    if (!ip || strchr(ip, '|') || !clean(cookie, MAX_PROOF - 300, "_=;.%+/-:", 1) || !clean(token, 200, "_.-", 0) ||
+        !clean(ip, 64, ".:", 0)) {
         pam_syslog(pamh, LOG_NOTICE, "refused: malformed proof (user %s)", user);
-        return PAM_AUTH_ERR;
+        memset(buf, 0, sizeof buf);
+        return refuse_proof(pamh);
     }
 
     char who[256];
     if (!ask_dsm(pamh, helper, cookie, token, ip, who, sizeof who)) {
         pam_syslog(pamh, LOG_NOTICE, "refused: DSM does not know this session (user %s)", user);
         memset(buf, 0, sizeof buf);
-        return PAM_AUTH_ERR;
+        return refuse_proof(pamh);
     }
     memset(buf, 0, sizeof buf);
     if (strcmp(who, user) != 0) {
         pam_syslog(pamh, LOG_WARNING, "refused: the DSM session belongs to %s, not %s", who, user);
-        return PAM_AUTH_ERR;
+        return refuse_proof(pamh);
     }
     pam_syslog(pamh, LOG_INFO, "accepted DSM session for %s", user);
     return PAM_SUCCESS;

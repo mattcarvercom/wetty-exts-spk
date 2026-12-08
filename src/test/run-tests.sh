@@ -7,11 +7,13 @@ trap 'rm -rf "$t"' EXIT
 make -s -C "$here" CC="${CC:-cc}" CFLAGS="-Werror" >/dev/null
 cp "$here/pam_dsm_session.so" "$t/"
 cc -o "$t/pamtest" "$here/test/pamtest.c" -lpam
+cc -Wall -Werror -fPIC -shared -o "$t/pam_record.so" "$here/test/pam_record.c" -lpam
 mkdir "$t/pam.d"
 # fake helper: prints the user for the cookie "id=good", exits 5 with no output for "id=none", hangs for "id=hang"
 cat > "$t/helper" <<'H'
 #!/bin/sh
 echo "$HTTP_COOKIE|$HTTP_X_SYNO_TOKEN|$REMOTE_ADDR|$REQUEST_METHOD" > ENVLOG_PATH
+ls /proc/$$/fd > ENVLOG_PATH.fds
 case "$HTTP_COOKIE" in
   *id=alice*) echo alice ;;
   *id=bob*) echo bob ;;
@@ -24,6 +26,8 @@ H
 sed -i "s|ENVLOG_PATH|$t/env|" "$t/helper"
 chmod +x "$t/helper"
 printf 'auth    required %s helper=%s\naccount required %s\nsession required %s\n' "$t/pam_dsm_session.so" "$t/helper" "$t/pam_dsm_session.so" "$t/pam_dsm_session.so" > "$t/pam.d/svc"
+# like DSM's stack: our module jumps on success, else the next modules get the password
+printf 'auth    [success=done default=ignore] %s helper=%s\nauth    required %s out=%s\naccount required %s\nsession required %s\n' "$t/pam_dsm_session.so" "$t/helper" "$t/pam_record.so" "$t/rec" "$t/pam_dsm_session.so" "$t/pam_dsm_session.so" > "$t/pam.d/stack"
 fail=0
 check() { # name expect(0|1) user password
   if "$t/pamtest" "$t/pam.d" svc "$3" "$4" >"$t/out" 2>&1; then got=0; else got=1; fi
@@ -55,6 +59,22 @@ check "an over-long proof"                           1 alice "DSM1|id=alice$(hea
 "$t/pamtest" "$t/pam.d" svc alice 'DSM1|id=alice; did=x|tok-en_1|192.168.1.5' >/dev/null 2>&1 || true
 exp='id=alice; did=x|tok-en_1|192.168.1.5|GET'
 if [ "$(cat "$t/env")" = "$exp" ]; then echo "ok   the helper gets cookie, token, address and GET"; else echo "FAIL helper env: $(cat "$t/env")"; fail=1; fi
+# descriptors sshd holds open do not reach the helper, also above 63
+PAMTEST_FD100=1 "$t/pamtest" "$t/pam.d" svc alice 'DSM1|id=alice|tok|1.2.3.4' >/dev/null 2>&1 || true
+# (the helper's own shell opens a few low descriptors for its script, so only fd 100 is looked for)
+if [ -s "$t/env.fds" ] && ! grep -qx 100 "$t/env.fds"; then echo "ok   the helper inherits no descriptors from sshd, not even fd 100"; else echo "FAIL helper fds: $(tr '\n' ' ' < "$t/env.fds")"; fail=1; fi
+# what DSM's modules after ours are handed: the marker for a refused proof, never the proof; a real password unchanged
+rec() { # name user password rhost expected-recorded
+  rm -f "$t/rec"; "$t/pamtest" "$t/pam.d" stack "$2" "$3" "$4" >/dev/null 2>&1 || true
+  if [ "$(cat "$t/rec" 2>/dev/null)" = "$5" ]; then echo "ok   $1"; else echo "FAIL $1 (the next module got: $(cat "$t/rec" 2>/dev/null || echo nothing))"; fail=1; fi
+}
+rec "a proof DSM does not know: the next modules get the marker, not the cookie"  alice 'DSM1|id=none|tok|1.2.3.4' 127.0.0.1 'DSM1|denied'
+rec "a proof for another user: the next modules get the marker"                    alice 'DSM1|id=bob|tok|1.2.3.4' 127.0.0.1 'DSM1|denied'
+rec "a proof from outside this NAS: the next modules get the marker"               alice 'DSM1|id=alice|tok|1.2.3.4' 192.168.1.50 'DSM1|denied'
+rec "a malformed proof: the next modules get the marker"                           alice 'DSM1|id=alice$(x)|tok|1.2.3.4' 127.0.0.1 'DSM1|denied'
+rec "a real password goes on to the next modules unchanged"                        alice 'hunter2' 127.0.0.1 'hunter2'
+rm -f "$t/rec"; if "$t/pamtest" "$t/pam.d" stack alice 'DSM1|id=alice|tok|1.2.3.4' >/dev/null 2>&1; then rc=0; else rc=1; fi
+if [ $rc -eq 0 ] && [ ! -e "$t/rec" ]; then echo "ok   an accepted proof stops there: the next modules never see it"; else echo "FAIL accepted proof: rc=$rc rec=$(cat "$t/rec" 2>/dev/null)"; fail=1; fi
 # a hanging helper must be cut off
 s=$(date +%s)
 # DSM's sshd listens on the network: a proof is only accepted from this NAS
