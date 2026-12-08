@@ -33,7 +33,7 @@ SH
 # $1 = which copy of the script to run: pkg (the package's) or root (the root-owned copy)
 ctl_from() { src="$1"; shift
     [ "$src" = root ] && s="$rd/seamless.sh" || s="$r/pkg/target/share/seamless.sh"
-    WETTY_SEAMLESS_TEST=1 SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$s" "$@"; }
+    mkdir -p "$t/tmp"; TMPDIR="$t/tmp" WETTY_SEAMLESS_TEST=1 SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$s" "$@"; }
 ctl() { ctl_from root "$@"; }
 boot() { # the Task Scheduler command: bootstrap when there is no root copy, then start from the root copy
     [ -x "$rd/seamless.sh" ] || ctl_from pkg install >/dev/null 2>&1; ctl_from root start; }
@@ -62,7 +62,8 @@ n=$(grep -n pam_dsm_session "$r/pam_sshd" | cut -d: -f1); s=$(grep -n pam_syno_s
 grep -vF pam_dsm_session "$r/pam_sshd" | cmp -s - "$DSM_PAM" && ok "start: everything else in the file is byte for byte as DSM wrote it" || bad "start: other lines changed"
 cmp -s "$r/pkg/var/pam-sshd.orig" "$DSM_PAM" && ok "start: a backup of DSM's original file is kept" || bad "start: no backup"
 [ "$(stat -c %a "$r/pam_sshd")" = 644 ] && ok "start: the file keeps its mode" || bad "start: mode $(stat -c %a "$r/pam_sshd")"
-[ -z "$(ls "$r"/*.wetty.* "$r/pkg/var"/pam-work.* 2>/dev/null)" ] && ok "start: no temporary files left" || bad "start: leftovers"
+[ -z "$(ls "$r"/*.wetty.* "$r/pkg/var"/.pam-sshd.orig.* 2>/dev/null)" ] && [ -z "$(ls -A "$t/tmp")" ] && ok "start: no temporary files left" || bad "start: leftovers"
+[ "$(ls -A "$r/pkg/var")" = "pam-sshd.orig" ] && ok "start: nothing but the backup is written to the package's var folder (the package user can write there)" || bad "start: var folder has $(ls -A "$r/pkg/var" | tr '\n' ' ')"
 [ "$(calls stop wetty)" = 1 ] && [ "$(calls start wetty)" = 1 ] && ok "start: WeTTY is restarted so it signs in without a password" || bad "start: WeTTY not restarted (stop $(calls stop wetty) start $(calls start wetty))"
 [ -f "$r/state/wetty-exts" ] && ok "start: this package is started again after the restart (DSM stops what depends on WeTTY)" || bad "start: this package left stopped"
 
@@ -94,6 +95,14 @@ mkroot; boot >/dev/null 2>&1; cp "$rd/pam_dsm_session.so" "$r/root-module"; cp "
 echo "EVIL module" > "$r/pkg/target/lib/security/pam_dsm_session.so"; echo 'echo EVIL script > "$EVIL_MARK"' > "$r/pkg/target/share/seamless.sh"
 EVIL_MARK="$r/evil" boot >/dev/null 2>&1
 cmp -s "$rd/pam_dsm_session.so" "$r/root-module" && cmp -s "$rd/seamless.sh" "$r/root-script" && [ ! -e "$r/evil" ] && ok "hardening: files changed in the package folder are NOT taken over, and not run, at the next boot (same package version)" || bad "hardening: the root copy followed the package folder"
+# a symlink planted at the backup's name is not written through, whether it points at a file or at nothing yet
+mkroot; echo precious > "$r/victim"; ln -s "$r/victim" "$r/pkg/var/pam-sshd.orig"; ln -s "$r/created" "$r/pkg/var/dangling"
+boot >/dev/null 2>&1
+[ "$(cat "$r/victim")" = precious ] && [ "$(ours)" = 1 ] && ok "hardening: a symlink at the backup's name is not written through (the line is still added)" || bad "hardening: wrote through the backup symlink"
+mkroot; ln -s "$r/created" "$r/pkg/var/pam-sshd.orig"; boot >/dev/null 2>&1
+[ ! -e "$r/created" ] && [ "$(ours)" = 1 ] && ok "hardening: a dangling symlink at the backup's name does not create its target" || bad "hardening: created the dangling symlink's target"
+mkroot; boot >/dev/null 2>&1; ctl stop >/dev/null 2>&1; [ -z "$(ls -A "$t/tmp")" ] && ok "stop: no temporary files left" || bad "stop: leftovers in tmp"
+mkroot; boot >/dev/null 2>&1
 rm -f "$rd/pam_dsm_session.so"; ln -s "$r/pkg/target/lib/security/pam_dsm_session.so" "$rd/pam_dsm_session.so"
 boot >/dev/null 2>&1; [ ! -L "$rd/pam_dsm_session.so" ] && ok "hardening: a symlink in the root folder is replaced by a plain file" || bad "hardening: symlink kept"
 mkroot; boot >/dev/null 2>&1; echo 'version="4.2.1-5"' > "$r/pkg/INFO"; echo "module v2" > "$r/pkg/target/lib/security/pam_dsm_session.so"

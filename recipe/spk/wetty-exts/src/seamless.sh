@@ -4,9 +4,10 @@
 # of a password. Run from a Task Scheduler task (event Boot-up, user root), whose command is
 #   [ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start
 #
-# Why a root-owned copy: the package's own files belong to the package user (the user WeTTY's Node.js server runs as). sshd, as
-# root, loads the PAM module on every SSH login, and Task Scheduler runs this script as root, so if they stayed in the package
-# folder, anyone who could write there as the package user could get root. So the module and this script are copied to
+# Why a root-owned copy: the package's own files, and its var folder, belong to this package's user (sc-wetty-exts), not to root.
+# sshd, as root, loads the PAM module on every SSH login, and Task Scheduler runs this script as root, so if they stayed in the
+# package folder, anyone who could write there as the package user could get root. For the same reason this script never writes,
+# as root, to a name in a folder the package user can write: its working files are in a private folder of its own (mktemp -d). So the module and this script are copied to
 # /usr/local/lib/wetty-exts (root-owned, nobody else can write), the PAM line and the task point only there, and the copies are
 # refreshed only when the package version in DSM's own root-owned INFO file changes (an upgrade by an administrator).
 #   seamless.sh install       copy the module and this script to the root-owned folder (first time; "start" does upgrades)
@@ -21,6 +22,7 @@ PKG_VAR="${PKG}/var"
 PAM_MODULE="${ROOT_DIR}/pam_dsm_session.so"
 PAM_FILE="${PAM_SSHD_FILE:-/etc/pam.d/sshd}"
 PAM_BACKUP="${PKG_VAR}/pam-sshd.orig"     # the file as it was before the first change, for a human; never restored by a script
+TMP_PARENT="${TMPDIR:-/tmp}"
 SYNOPKG="${SYNOPKG:-/usr/syno/bin/synopkg}"
 MARK="pam_dsm_session.so"
 IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
@@ -85,30 +87,42 @@ replace_file() {
 
 has_line() { grep -qF "${MARK}" "${PAM_FILE}" 2>/dev/null; }
 
+# A private working folder (mode 700, a name nobody can guess). The package user can write to its own var folder, so a fixed or
+# guessable name there could be a symlink to any file, or be swapped between the check below and the copy into the PAM file.
+make_work() { work=$(mktemp -d "${TMP_PARENT}/wetty-exts.XXXXXXXX") || { echo "cannot create a working folder in ${TMP_PARENT}" >&2; return 1; }; }
+drop_work() { case "${work}" in "${TMP_PARENT}"/wetty-exts.?*) rm -rf -- "${work}" ;; esac; work=""; }
+
+# The backup goes to the package's var folder (a human reads it there), so it is written under a fresh name in that folder and
+# renamed over the final name: a rename replaces whatever is at that name, a symlink included, and never writes through it.
+keep_backup() {
+    if [ -e "${PAM_BACKUP}" ] || [ -L "${PAM_BACKUP}" ] || has_line; then return 0; fi
+    b=$(mktemp "${PKG_VAR}/.pam-sshd.orig.XXXXXXXX") || return 0
+    cat "${PAM_FILE}" > "${b}" && chmod 644 "${b}" && mv -f "${b}" "${PAM_BACKUP}" || rm -f "${b}"
+}
+
 pam_apply() {
     module_ok || { echo "the PAM module is missing or not safe: ${PAM_MODULE} (run: seamless.sh install)" >&2; return 1; }
     [ -f "${PAM_FILE}" ] || { echo "${PAM_FILE} does not exist: is SSH set up on this DSM?" >&2; return 1; }
-    mkdir -p "${PKG_VAR}"
-    work="${PKG_VAR}/pam-work.$$"
-    strip_ours "${PAM_FILE}" > "${work}.base" || true
-    line=$(make_line "${work}.base") || { rm -f "${work}".*; echo "${PAM_FILE} has no pam_unix (or pam_syno_support) and pam_syno_log_success rules in its auth part: not changing it (a different DSM version?)" >&2; return 1; }
+    make_work || return 1
+    strip_ours "${PAM_FILE}" > "${work}/base" || true
+    line=$(make_line "${work}/base") || { drop_work; echo "${PAM_FILE} has no pam_unix (or pam_syno_support) and pam_syno_log_success rules in its auth part: not changing it (a different DSM version?)" >&2; return 1; }
     # the new file: the base with the line before the first of those rules
-    awk -v l="${line}" '!done && ($1 == "auth" || $1 == "-auth") && /pam_syno_support|pam_unix\.so/ { print l; done = 1 } { print }' "${work}.base" > "${work}.new"
-    if cmp -s "${work}.new" "${PAM_FILE}"; then rm -f "${work}".*; echo "already in place"; return 0; fi
+    awk -v l="${line}" '!done && ($1 == "auth" || $1 == "-auth") && /pam_syno_support|pam_unix\.so/ { print l; done = 1 } { print }' "${work}/base" > "${work}/new"
+    if cmp -s "${work}/new" "${PAM_FILE}"; then drop_work; echo "already in place"; return 0; fi
     # sanity before replacing: exactly one line of ours, and nothing else lost
-    [ "$(grep -cF "${MARK}" "${work}.new")" = 1 ] && [ "$(wc -l < "${work}.new")" = "$(( $(wc -l < "${work}.base") + 1 ))" ] || { rm -f "${work}".*; echo "internal check failed, ${PAM_FILE} not changed" >&2; return 1; }
-    if [ ! -f "${PAM_BACKUP}" ] && ! has_line; then cp -p "${PAM_FILE}" "${PAM_BACKUP}" 2>/dev/null; fi
-    replace_file "${work}.new" || { rm -f "${work}".*; echo "could not write ${PAM_FILE}" >&2; return 1; }
-    rm -f "${work}".*
+    [ "$(grep -cF "${MARK}" "${work}/new")" = 1 ] && [ "$(wc -l < "${work}/new")" = "$(( $(wc -l < "${work}/base") + 1 ))" ] || { drop_work; echo "internal check failed, ${PAM_FILE} not changed" >&2; return 1; }
+    mkdir -p "${PKG_VAR}" && keep_backup
+    replace_file "${work}/new" || { drop_work; echo "could not write ${PAM_FILE}" >&2; return 1; }
+    drop_work
     echo "added the PAM module to ${PAM_FILE}"
 }
 
 pam_remove() {
     has_line || { echo "not in ${PAM_FILE}"; return 0; }
-    work="${PKG_VAR}/pam-work.$$"
-    strip_ours "${PAM_FILE}" > "${work}.base"
-    replace_file "${work}.base" || { rm -f "${work}".*; echo "could not write ${PAM_FILE}" >&2; return 1; }
-    rm -f "${work}".*
+    make_work || return 1
+    strip_ours "${PAM_FILE}" > "${work}/base"
+    replace_file "${work}/base" || { drop_work; echo "could not write ${PAM_FILE}" >&2; return 1; }
+    drop_work
     echo "removed the PAM module from ${PAM_FILE}"
 }
 
