@@ -1,3 +1,5 @@
+<p align="center"><img src="icon.svg" width="96" alt="WeTTY Extensions icon"></p>
+
 # WeTTY Extensions for DSM
 
 > **Install from the package source:** [mattcarvercom.github.io/packages](https://mattcarvercom.github.io/packages/) has the setup steps and every package, with update notices in Package Center.
@@ -10,7 +12,11 @@ It is a separate package on purpose. It adds a PAM module that DSM's SSH server 
 
 - DSM 7.2 or newer (x64, aarch64, armv7; the same CPUs as WeTTY).
 - The WeTTY package, **4.2.1-3 or newer** (Package Center installs the dependency check for you; install WeTTY from the same package source).
-- DSM's SSH service enabled, with password login on (WeTTY signs in with the SSH client as always; this package only replaces typing the password).
+- DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before.
+
+## OpenSSH package
+
+Works with DSM's own SSH service today. Support for the SynoCommunity OpenSSH package's sshd (the quantum-resistant one) is planned: it needs that package built with PAM so it can load DSM's modules, see [the documentation](recipe/docs/packages/wetty-exts.md#the-openssh-package). Until then WeTTY asks for the password there, as before.
 
 ## Install and set up
 
