@@ -14,9 +14,12 @@
 # The block (between two marker lines, nothing outside them is touched):
 #   Match Address 127.0.0.1,::1
 #       PasswordAuthentication yes
-# It is appended at the end because a Match block holds everything after it, up to the next Match. The new file is checked
-# with that sshd's own "sshd -t" before it replaces the old one, the old one is kept next to it as <file>.wetty-exts.bak, and
-# sshd is only reloaded (running sessions, yours included, stay connected). The owner and mode of the file are kept.
+# It is appended at the end because a Match block holds everything after it, up to the next Match. Before the new file replaces
+# the old one it is checked: for DSM's sshd with DSM's own "sshd -t" (root-owned, part of DSM); for the OpenSSH package's sshd
+# by checking that the only difference is our block, at the very end (that package's sshd binary belongs to its package user,
+# and this script, run as root, does not run it). The old file is kept next to it as <file>.wetty-exts.bak, and sshd is only
+# reloaded (running sessions, yours included, stay connected), and only when the process in its pid file really is that sshd.
+# The owner and mode of the file are kept.
 # DSM changes its sshd_config in place when you save the SSH settings in Control Panel (it adds or edits single lines), so the
 # block stays; a DSM update that puts back the default file would remove it: run "on" again.
 # Run as root, from the root-owned copy: sudo /usr/local/lib/wetty-exts/sshd-local-password.sh on
@@ -27,8 +30,9 @@ IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
 [ "${IS_ROOT}" = 1 ] || [ -n "${WETTY_SEAMLESS_TEST}" ] || { echo "must run as root" >&2; exit 1; }
 
 OPENSSH_VAR="${OPENSSH_VAR:-/var/packages/openssh/var}"
-# a "target" is one sshd: name, configuration file, its sshd binary (for -t), its pid file (for the reload)
+# a "target" is one sshd: name, configuration file, its sshd binary (for -t, and to recognise its process), its pid file (for the reload)
 set_target() {
+    TARGET="$1"
     case "$1" in
     dsm)
         CONF="${SSHD_CONFIG:-/etc/ssh/sshd_config}"; SSHD="${SSHD_BIN:-/usr/bin/sshd}"; PIDFILE="${SSHD_PIDFILE:-/run/sshd.pid}" ;;
@@ -45,27 +49,52 @@ without_block() { # the configuration with our block (if any) taken out
     awk -v b="${BEGIN}" -v e="${END}" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "${CONF}"
 }
 
-apply() { # $1 = the new file; check it, keep the old one, replace, reload
-    "${SSHD}" -t -f "$1" 2>/dev/null || { echo "  sshd does not accept the new configuration, nothing was changed" >&2; rm -f "$1"; return 1; }
+block_lines() { printf '%s\n' "${BEGIN}" "Match Address 127.0.0.1,::1" "    PasswordAuthentication yes" "${END}"; }
+
+# The new file must be the current one with exactly our block added at the end ($2 = on), or with it taken out ($2 = off)
+only_our_block() {
+    case "$2" in
+    on) [ "$(tail -n 4 "$1")" = "$(block_lines)" ] && [ "$(head -n -4 "$1")" = "$(cat "${CONF}")" ] && [ "$(grep -cxF "${BEGIN}" "$1")" = 1 ] ;;
+    off) ! grep -qxF "${BEGIN}" "$1" && ! grep -qxF "${END}" "$1" && [ "$(without_block)" = "$(cat "$1")" ] ;;
+    *) return 1 ;;
+    esac
+}
+
+# SIGHUP makes sshd re-read its configuration. Only to the process the pid file names, and only when that process is running
+# this sshd's binary: the OpenSSH package's pid file is in a folder its package user can write.
+reload() {
+    pid="$(cat "${PIDFILE}" 2>/dev/null)"
+    case "${pid}" in ''|*[!0-9]*) pid="" ;; esac
+    if [ -z "${pid}" ] || ! kill -0 "${pid}" 2>/dev/null; then echo "  sshd is not running: it will use the change when it starts"; return 0; fi
+    exe="$(readlink "/proc/${pid}/exe" 2>/dev/null)"; want="$(readlink -f "${SSHD}" 2>/dev/null)"
+    if [ -n "${exe}" ] && [ "${exe}" = "${want}" ]; then kill -HUP "${pid}"; echo "  sshd reloaded"
+    else echo "  process ${pid} (from ${PIDFILE}) is not ${SSHD}, so it was not signaled: restart that sshd to use the change"; fi
+}
+
+apply() { # $1 = the new file, $2 = on|off; check it, keep the old one, replace, reload
+    if [ "${TARGET}" = openssh ]; then
+        only_our_block "$1" "$2" || { echo "  the new configuration is not the old one with only our block changed, nothing was changed" >&2; rm -f "$1"; return 1; }
+    else
+        "${SSHD}" -t -f "$1" 2>/dev/null || { echo "  sshd does not accept the new configuration, nothing was changed" >&2; rm -f "$1"; return 1; }
+    fi
     cp -p "${CONF}" "${CONF}.wetty-exts.bak" || { rm -f "$1"; return 1; }
     chmod --reference="${CONF}" "$1" 2>/dev/null; chown --reference="${CONF}" "$1" 2>/dev/null
     mv "$1" "${CONF}" || return 1
-    pid="$(cat "${PIDFILE}" 2>/dev/null)"
-    if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then kill -HUP "${pid}"; echo "  sshd reloaded"; else echo "  sshd is not running: it will use the change when it starts"; fi
+    reload
 }
 
 do_on() {
     present && { echo "  already in place"; return 0; }
     tmp="${CONF}.wetty-exts.$$"
-    { cat "${CONF}"; [ -z "$(tail -c1 "${CONF}")" ] || echo; printf '%s\n' "${BEGIN}" "Match Address 127.0.0.1,::1" "    PasswordAuthentication yes" "${END}"; } > "${tmp}" || { rm -f "${tmp}"; return 1; }
-    apply "${tmp}" || return 1
+    { cat "${CONF}"; [ -z "$(tail -c1 "${CONF}")" ] || echo; block_lines; } > "${tmp}" || { rm -f "${tmp}"; return 1; }
+    apply "${tmp}" on || return 1
     echo "  password authentication is now offered to connections from this NAS itself only"
 }
 do_off() {
     present || { echo "  not in place"; return 0; }
     tmp="${CONF}.wetty-exts.$$"
     without_block > "${tmp}" || { rm -f "${tmp}"; return 1; }
-    apply "${tmp}" || return 1
+    apply "${tmp}" off || return 1
     echo "  removed"
 }
 

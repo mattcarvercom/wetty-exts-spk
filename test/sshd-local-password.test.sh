@@ -36,10 +36,30 @@ printf 'REJECTME\n' > "$t/conf"; cp "$t/conf" "$t/before"
 out=$(run on 2>&1); [ $? -ne 0 ] && cmp -s "$t/conf" "$t/before" && ls "$t" | grep -qv 'conf.wetty-exts\.[0-9]' && ok "refused by sshd -t: nothing is changed" || bad "refused case: $out"
 [ -z "$(ls "$t" | grep 'conf\.wetty-exts\.[0-9]')" ] && ok "refused: no temporary file left" || bad "temp file left"
 
-# reload: a live process gets SIGHUP
+# reload: SIGHUP only to a process that runs this sshd's binary (a small program that sleeps stands in: it ends on SIGHUP)
+printf '#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n' > "$t/sshdbin.c"
+cc -o "$t/sshdbin" "$t/sshdbin.c" || { echo "FAIL cannot build the stand-in sshd (needs cc)"; exit 1; }
+orig; printf 'Port 22022\n' > "$t/oconf"; "$t/sshdbin" 30 & p=$!; echo $p > "$t/opid"; sleep 0.2
+out=$(OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/sshdbin" OPENSSH_PIDFILE="$t/opid" run on openssh 2>&1); sleep 0.3
+! kill -0 $p 2>/dev/null && echo "$out" | grep -q "sshd reloaded" && ok "on: the sshd named in the pid file is reloaded (SIGHUP) when it runs that sshd's binary" || bad "no reload: $out"
+wait $p 2>/dev/null
 orig; sh -c 'trap "echo hup > '"$t"'/got" HUP; while :; do sleep 0.1; done' & p=$!; echo $p > "$t/pid"; sleep 0.3
-run on >/dev/null 2>&1; sleep 0.5; [ -f "$t/got" ] && ok "on: sshd is reloaded (SIGHUP)" || bad "no reload"
-kill $p 2>/dev/null
+out=$(run on 2>&1); sleep 0.3
+[ ! -f "$t/got" ] && echo "$out" | grep -q "was not signaled" && ok "on: a pid file naming some other process: it is not signaled, and the reason is printed" || bad "signaled a stranger: $out"
+kill $p 2>/dev/null; wait $p 2>/dev/null
+orig; printf '1; touch %s/x\n' "$t" > "$t/pid"; out=$(run on 2>&1); [ ! -e "$t/x" ] && echo "$out" | grep -q "not running" && ok "on: a pid file with junk in it is not used" || bad "junk pid: $out"
+
+# the OpenSSH package's sshd binary is never run (it belongs to that package's user); its change is checked instead
+cat > "$t/osshd" <<SH
+#!/bin/sh
+: > "$t/osshd-ran"
+SH
+chmod +x "$t/osshd"
+orig; printf 'Port 22022\nPasswordAuthentication no\n' > "$t/oconf"; cp "$t/oconf" "$t/obefore"
+ossh() { OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/osshd" OPENSSH_PIDFILE="$t/nopid" run "$@"; }
+out=$(ossh on openssh 2>&1); rc=$?
+[ $rc -eq 0 ] && [ ! -e "$t/osshd-ran" ] && grep -q "BEGIN WeTTY" "$t/oconf" && ok "on openssh: the block is added without running that package's sshd" || bad "on openssh: rc=$rc ran=$([ -e "$t/osshd-ran" ] && echo yes) $out"
+ossh off openssh >/dev/null 2>&1; [ ! -e "$t/osshd-ran" ] && cmp -s "$t/oconf" "$t/obefore" && ok "off openssh: taken out exactly, without running that package's sshd" || bad "off openssh"
 
 # two sshds: DSM's and the OpenSSH package's, each with its own file, binary and pid file
 orig; printf 'Port 22022\nPasswordAuthentication no\nKexAlgorithms mlkem768x25519-sha256\n' > "$t/oconf"; chmod 640 "$t/oconf"
