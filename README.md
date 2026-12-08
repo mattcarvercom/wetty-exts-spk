@@ -38,7 +38,7 @@ DSM asks for your DSM password when you save a root task; this package never see
 
 - **Only your own live DSM session.** WeTTY's gate verifies the DSM session with Synology's own `authenticate.cgi`, and hands the proof to the SSH sign-in only for the user named at the prompt, only while that user has a terminal window open. The PAM module asks DSM again at login.
 - **Only from this NAS.** The module accepts the proof only from 127.0.0.1 or ::1.
-- **Root runs only root-owned files.** The task copies the module and its script into `/usr/local/lib/wetty-exts` (root-only) and runs from there; a file changed later in the package folder is never run as root.
+- **Root runs only root-owned files.** The task copies the module and its scripts into `/usr/local/lib/wetty-exts` (root-only) and runs from there; a file changed later in the package folder is never run as root. After an upgrade it copies a file only if it matches the SHA-256 the package lists in DSM's root-owned `INFO`.
 - **DSM's rules still apply.** The PAM line goes after DSM's auto-block, smart block and IP block list rules, and jumps to DSM's success record, so Log Center still shows the login. A refused attempt shows as a failed SSH login.
 - **Nothing is changed if the PAM file does not look like DSM's**, and the line starts with `-`, so a missing module is skipped and normal logins are unaffected.
 

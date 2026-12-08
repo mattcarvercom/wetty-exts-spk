@@ -65,6 +65,14 @@ jobs:
             file "chk/$f" | tee -a elf.out; grep -q -- "${{ matrix.elf }}" <(file "chk/$f")
           done
           test -x chk/share/seamless.sh
+      - name: INFO lists the checksums of the files the root task copies, and they match the package
+        run: |
+          sums=$(tar -xOf dist/*.spk INFO | sed -n 's/^wetty_exts_sha256="\(.*\)"$/\1/p')
+          for f in lib/security/pam_dsm_session.so share/seamless.sh share/sshd-local-password.sh; do
+            want=$(printf '%s\n' $sums | awk -F: -v n="${f##*/}" '$1 == n { print $2 }')
+            got=$(sha256sum "chk/$f" | cut -d' ' -f1)
+            echo "$f $got"; [ -n "$want" ] && [ "$want" = "$got" ] || { echo "INFO checksum for $f: '$want'"; exit 1; }
+          done
       - name: Package Center description is translated, and the package needs WeTTY
         run: |
           tar -xOf dist/*.spk INFO > INFO.out

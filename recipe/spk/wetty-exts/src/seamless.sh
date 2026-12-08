@@ -9,7 +9,8 @@
 # package folder, anyone who could write there as the package user could get root. For the same reason this script never writes,
 # as root, to a name in a folder the package user can write: its working files are in a private folder of its own (mktemp -d). So the module and this script are copied to
 # /usr/local/lib/wetty-exts (root-owned, nobody else can write), the PAM line and the task point only there, and the copies are
-# refreshed only when the package version in DSM's own root-owned INFO file changes (an upgrade by an administrator).
+# refreshed only when the package version in DSM's own root-owned INFO file changes (an upgrade by an administrator), and only
+# with files whose SHA-256 matches what that INFO lists (see ROOT_FILES).
 #   seamless.sh install       copy the module and this script to the root-owned folder (first time; "start" does upgrades)
 #   seamless.sh start         (re)apply: refresh the copies after an upgrade, put the PAM line in place, restart WeTTY if needed
 #   seamless.sh stop          take the line out (and the optional sshd_config block of sshd-local-password.sh), delete the copies, restart WeTTY if needed
@@ -31,22 +32,40 @@ IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
 package_version() { sed -n 's/^version="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
 installed_version() { cat "${ROOT_DIR}/VERSION" 2>/dev/null; }
 
-# copy one file into the root-owned folder in one step; the destination must end up a plain file owned by root
-put_root_file() { # $1 = source, $2 = name in ROOT_DIR, $3 = mode
+# The files root copies, as "<path in the package>:<name in ROOT_DIR>". Each must match the SHA-256 that INFO lists for it: DSM
+# writes /var/packages/wetty-exts/INFO itself, root-owned, from the package an administrator installed or upgraded, so the
+# package user can change the files but not the checksums. A file changed after the upgrade does not match and is not copied.
+ROOT_FILES="lib/security/pam_dsm_session.so:pam_dsm_session.so share/seamless.sh:seamless.sh share/sshd-local-password.sh:sshd-local-password.sh"
+info_sums() { sed -n 's/^wetty_exts_sha256="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
+
+# copy one file to a temporary name in the root-owned folder, and check the copy (not the source, which the package user could
+# still change) against INFO; $1 = source, $2 = name in ROOT_DIR, $3 = the checksums from INFO
+stage_root_file() {
     [ -f "$1" ] || { echo "missing $1" >&2; return 1; }
+    want=$(printf '%s\n' $3 | awk -F: -v n="$2" '$1 == n { print $2; exit }')
+    [ -n "${want}" ] || { echo "INFO lists no checksum for $2: nothing copied" >&2; return 1; }
     tmp="${ROOT_DIR}/.$2.$$"
     cat "$1" > "${tmp}" || { rm -f "${tmp}"; return 1; }
-    chmod "$3" "${tmp}"
+    got=$(sha256sum "${tmp}" | cut -d' ' -f1)
+    [ "${got}" = "${want}" ] || { rm -f "${tmp}"; echo "$1 does not match the checksum in INFO: nothing copied (was the package folder changed after the upgrade?)" >&2; return 1; }
+    chmod 755 "${tmp}"
     [ "${IS_ROOT}" = 1 ] && chown root:root "${tmp}"
-    mv "${tmp}" "${ROOT_DIR}/$2"
+    return 0
 }
 
+# all files or none: each is copied and checked under a temporary name, and only when every one matches are they renamed into place
 copy_files() {
     mkdir -p "${ROOT_DIR}" || return 1
     chmod 755 "${ROOT_DIR}"; [ "${IS_ROOT}" = 1 ] && chown root:root "${ROOT_DIR}"
-    put_root_file "${PKG}/target/lib/security/pam_dsm_session.so" pam_dsm_session.so 755 || return 1
-    put_root_file "${PKG}/target/share/seamless.sh" seamless.sh 755 || return 1
-    put_root_file "${PKG}/target/share/sshd-local-password.sh" sshd-local-password.sh 755 || return 1
+    command -v sha256sum >/dev/null 2>&1 || { echo "sha256sum is missing, so the files cannot be checked: nothing copied" >&2; return 1; }
+    sums=$(info_sums)
+    [ -n "${sums}" ] || { echo "${PKG}/INFO lists no checksums for the files: nothing copied" >&2; return 1; }
+    for f in ${ROOT_FILES}; do
+        stage_root_file "${PKG}/target/${f%%:*}" "${f#*:}" "${sums}" && continue
+        for g in ${ROOT_FILES}; do rm -f "${ROOT_DIR}/.${g#*:}.$$"; done
+        return 1
+    done
+    for f in ${ROOT_FILES}; do mv "${ROOT_DIR}/.${f#*:}.$$" "${ROOT_DIR}/${f#*:}" || return 1; done
     v=$(package_version)
     printf '%s\n' "${v}" > "${ROOT_DIR}/VERSION.new" && mv "${ROOT_DIR}/VERSION.new" "${ROOT_DIR}/VERSION"
 }

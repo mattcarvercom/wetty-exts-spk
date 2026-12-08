@@ -51,3 +51,20 @@ wetty_exts_extra_install:
 	install -m 755 -d $(STAGING_DIR)/lib/security $(STAGING_DIR)/bin
 	install -m 755 $(STAGING_INSTALL_PREFIX)/lib/security/pam_dsm_session.so $(STAGING_DIR)/lib/security/
 	install -m 755 $(STAGING_INSTALL_PREFIX)/bin/sshpass $(STAGING_DIR)/bin/
+
+# The SHA-256 of each file the root task copies (see ROOT_FILES in src/seamless.sh), as one INFO key. DSM keeps its own copy
+# of INFO, root-owned, from the package an administrator installed or upgraded; the task copies only files that match it, so a
+# file the package user changes later is never copied. Hashed from the staging folder, which package.tgz is made of. Written
+# only when it changes, so INFO does not get newer than the .spk on every run.
+WETTY_EXTS_ROOT_FILES = lib/security/pam_dsm_session.so share/seamless.sh share/sshd-local-password.sh
+
+spk-md5sum: wetty_exts_info_sha256
+
+.PHONY: wetty_exts_info_sha256
+wetty_exts_info_sha256: $(WORK_DIR)/package.tgz $(WORK_DIR)/INFO info-checksum
+	@$(MSG) "Adding the checksums of the root task's files to INFO"
+	@_sums=$$(cd $(STAGING_DIR) && for f in $(WETTY_EXTS_ROOT_FILES); do \
+	   [ -f "$$f" ] || { echo "missing $$f" >&2; exit 1; }; \
+	   printf '%s:%s ' "$${f##*/}" "$$(sha256sum "$$f" | cut -d' ' -f1)"; done) || exit 1 ; \
+	 _line="wetty_exts_sha256=\"$${_sums% }\"" ; \
+	 grep -qxF "$$_line" $(WORK_DIR)/INFO || { sed -i '/^wetty_exts_sha256=/d' $(WORK_DIR)/INFO; echo "$$_line" >> $(WORK_DIR)/INFO; }

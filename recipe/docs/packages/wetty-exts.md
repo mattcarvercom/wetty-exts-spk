@@ -59,6 +59,7 @@ password-less sign-in is on. If it does not:
 | The task's user is not **root** | The script stops with "must run as root" and changes nothing. Edit the task and set user **root**. |
 | The task is unchecked (disabled) | Tick it in the list, then **Run**. |
 | It worked, then stopped after a DSM update | The update replaced `/etc/pam.d/sshd`. Select the task and click **Run**, or reboot; the boot task puts the line back. |
+| After an upgrade the task prints "does not match the checksum in INFO" (in **Action > View result**) | A file in the package folder is not the one the package shipped, so the task copied nothing and kept the previous, working copies. Repair the package: in Package Center uninstall and install it again (or install the same `.spk` again with Manual Install), then **Run** the task. If it happens again, something on the NAS is changing the package's files: find out what before going on. |
 | You are not sure what state it is in | As root: `/usr/local/lib/wetty-exts/seamless.sh status` prints *in place* or *not in place*. If that file does not exist, the task has not run successfully yet. |
 
 Running the task again is always safe: it changes nothing when everything is already in place, and a `/etc/pam.d/sshd` that does
@@ -66,7 +67,7 @@ not look like DSM's is left untouched. To remove it all, see *Undo* below.
 
 ### What the task does, and why it is safe to run as root
 
-- It copies two files, the PAM module and its own script, to **`/usr/local/lib/wetty-exts`, a folder only root can write**, and adds
+- It copies its files (the PAM module, its own script and the sshd helper) to **`/usr/local/lib/wetty-exts`, a folder only root can write**, and adds
   **one line** to DSM's `/etc/pam.d/sshd` that names that copy:
 
     ```
@@ -80,8 +81,10 @@ not look like DSM's is left untouched. To remove it all, see *Undo* below.
   `/var/packages/wetty-exts/var/pam-sshd.orig`.
 - **Why a copy:** the package's own files are owned by DSM's package system, not by root. If sshd (root) loaded the module from
   the package folder, or Task Scheduler ran the script from there, anyone who could write there could get root. The copies are made only by an administrator's actions: by the first run of the task, and again
-  only when the package version in DSM's own `INFO` file changes (an upgrade). A file changed in the package folder later is
-  never copied and never run as root.
+  only when the package version in DSM's own `INFO` file changes (an upgrade). Even then each file is copied only if its SHA-256
+  matches the checksum the package lists in `INFO`: DSM writes its copy of `INFO` itself, root-owned, from the package you
+  installed, so a file changed in the package folder after the upgrade does not match, and nothing is copied. A file changed in
+  the package folder later is never copied and never run as root.
 - **Only from this NAS:** the module accepts a session proof only when the connection comes from 127.0.0.1 or ::1, so a stolen
   session cookie cannot be turned into an SSH login from another machine.
 - **Only a live session:** see *How it works* below; DSM itself is asked again at login.

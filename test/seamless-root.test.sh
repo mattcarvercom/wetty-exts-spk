@@ -17,6 +17,7 @@ mkroot() { # a fresh package folder (INFO, module, script), a copy of DSM's PAM 
     cp "$SCRIPT" "$r/pkg/target/share/seamless.sh"
     cp "$SSHDPW" "$r/pkg/target/share/sshd-local-password.sh"
     cp "$DSM_PAM" "$r/pam_sshd"; chmod 644 "$r/pam_sshd"
+    sign
     cat > "$r/synopkg" <<'SH'
 #!/bin/sh
 # fake synopkg: "status <pkg>" prints running when state/<pkg> exists; "start <pkg>" creates it; "stop <pkg>" removes it
@@ -30,6 +31,11 @@ SH
     chmod +x "$r/synopkg"; : > "$r/calls"
     rd="$r/rootdir"   # stands for /usr/local/lib/wetty-exts
 }
+sign() { # write the checksums of the package's files into its INFO, as the build does (DSM's root-owned copy of INFO)
+    sed -i '/^wetty_exts_sha256=/d' "$r/pkg/INFO"
+    l=""; for f in lib/security/pam_dsm_session.so share/seamless.sh share/sshd-local-password.sh; do
+        l="$l ${f##*/}:$(sha256sum "$r/pkg/target/$f" | cut -d' ' -f1)"; done
+    echo "wetty_exts_sha256=\"${l# }\"" >> "$r/pkg/INFO"; }
 # $1 = which copy of the script to run: pkg (the package's) or root (the root-owned copy)
 ctl_from() { src="$1"; shift
     [ "$src" = root ] && s="$rd/seamless.sh" || s="$r/pkg/target/share/seamless.sh"
@@ -106,10 +112,24 @@ mkroot; boot >/dev/null 2>&1
 rm -f "$rd/pam_dsm_session.so"; ln -s "$r/pkg/target/lib/security/pam_dsm_session.so" "$rd/pam_dsm_session.so"
 boot >/dev/null 2>&1; [ ! -L "$rd/pam_dsm_session.so" ] && ok "hardening: a symlink in the root folder is replaced by a plain file" || bad "hardening: symlink kept"
 mkroot; boot >/dev/null 2>&1; echo 'version="4.2.1-5"' > "$r/pkg/INFO"; echo "module v2" > "$r/pkg/target/lib/security/pam_dsm_session.so"
-cp "$SCRIPT" "$r/pkg/target/share/seamless.sh"; echo '# v2' >> "$r/pkg/target/share/seamless.sh"
+cp "$SCRIPT" "$r/pkg/target/share/seamless.sh"; echo '# v2' >> "$r/pkg/target/share/seamless.sh"; sign
 boot >/dev/null 2>&1
 [ "$(cat "$rd/pam_dsm_session.so")" = "module v2" ] && [ "$(cat "$rd/VERSION")" = "4.2.1-5" ] && grep -q "^# v2$" "$rd/seamless.sh" && ok "upgrade: a new package version (from INFO, which only DSM writes) refreshes the root copies, and the new script carries on" || bad "upgrade: not refreshed ($(cat "$rd/pam_dsm_session.so"), $(cat "$rd/VERSION"))"
 [ "$(ours)" = 1 ] && ok "upgrade: still exactly one line in the PAM file" || bad "upgrade: lines=$(ours)"
+# the checksums in INFO: a file changed in the package folder after the upgrade is not copied, and nothing else is either
+mkroot; boot >/dev/null 2>&1; cp "$rd/pam_dsm_session.so" "$r/root-module"; cp "$rd/seamless.sh" "$r/root-script"
+echo 'version="4.2.1-5"' > "$r/pkg/INFO"; echo "module v2" > "$r/pkg/target/lib/security/pam_dsm_session.so"; sign
+echo "EVIL module" > "$r/pkg/target/lib/security/pam_dsm_session.so"
+out=$(boot 2>&1); rc=$?
+[ $rc -ne 0 ] && echo "$out" | grep -q "does not match the checksum" && cmp -s "$rd/pam_dsm_session.so" "$r/root-module" && [ "$(cat "$rd/VERSION")" = "4.2.1-4" ] && ok "checksums: a module changed after the upgrade is refused with a reason; the old copies and version stay" || bad "checksums: tampered module: rc=$rc $out"
+[ "$(ours)" = 1 ] && ok "checksums: the PAM line stays as it was (pointing at the old, root-owned module)" || bad "checksums: lines=$(ours)"
+[ -z "$(ls -A "$rd" | grep '^\.')" ] && ok "checksums: no temporary files left in the root-owned folder" || bad "checksums: leftovers $(ls -A "$rd")"
+mkroot; boot >/dev/null 2>&1; cp "$rd/pam_dsm_session.so" "$r/root-module"
+echo 'version="4.2.1-5"' > "$r/pkg/INFO"; echo "module v2" > "$r/pkg/target/lib/security/pam_dsm_session.so"; sign
+echo "# EVIL" >> "$r/pkg/target/share/sshd-local-password.sh"; boot >/dev/null 2>&1
+cmp -s "$rd/pam_dsm_session.so" "$r/root-module" && ok "checksums: all or nothing (a changed helper keeps the matching new module from being copied too)" || bad "checksums: partial copy"
+mkroot; sed -i '/^wetty_exts_sha256=/d' "$r/pkg/INFO"; out=$(ctl_from pkg install 2>&1); rc=$?
+[ $rc -ne 0 ] && echo "$out" | grep -q "lists no checksums" && [ ! -e "$rd/pam_dsm_session.so" ] && ok "checksums: an INFO without checksums: refused, nothing copied" || bad "checksums: no sums: rc=$rc $out"
 
 # ---- stop and status ----------------------------------------------------------------------------------------------------------
 mkroot; : > "$r/state/wetty"; boot >/dev/null 2>&1; echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; ctl stop >/dev/null 2>&1
@@ -134,7 +154,7 @@ SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent ctl stop >/
 old=$(git -C "$here" show v1.0-2:recipe/spk/wetty-exts/src/seamless.sh 2>/dev/null)
 if [ -n "$old" ]; then
     mkroot; boot >/dev/null 2>&1; printf '%s\n' "$old" > "$rd/seamless.sh"; rm -f "$rd/sshd-local-password.sh"
-    echo 'version="4.2.1-5"' > "$r/pkg/INFO"   # the new package version: the old root copy runs first
+    echo 'version="4.2.1-5"' > "$r/pkg/INFO"; sign   # the new package version: the old root copy runs first
     boot >/dev/null 2>&1
     [ -x "$rd/sshd-local-password.sh" ] && cmp -s "$rd/seamless.sh" "$SCRIPT" && [ "$(cat "$rd/VERSION")" = "4.2.1-5" ] && ok "upgrade from the 1.0-2 script: the new helper reaches the root-owned folder" || bad "upgrade from the old script left the helper out"
 else
