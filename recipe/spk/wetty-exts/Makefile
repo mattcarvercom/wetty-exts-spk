@@ -15,7 +15,7 @@ UNSUPPORTED_ARCHS_REASON := no Node.js_v22 build for these archs, so no WeTTY
 # The first WeTTY with the proof socket and the stand-in detection (no inline comment after the value: it ends up in INFO)
 SPK_DEPENDS = "wetty>=4.2.1-3"
 
-MAINTAINER = mattcarvercom
+MAINTAINER = @mattcarvercom
 MAINTAINER_URL = https://github.com/mattcarvercom
 DISPLAY_NAME = WeTTY Extensions
 DESCRIPTION = Optional extras for the WeTTY package. Password-less sign-in: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again. Needs one Task Scheduler task, which the install wizard shows, and WeTTY 4.2.1-3 or newer.
