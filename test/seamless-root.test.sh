@@ -121,4 +121,14 @@ SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent WETTY_SEAML
 grep -q "BEGIN WeTTY" "$r/sshd_config" || bad "stop test: block not added"
 SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent ctl stop >/dev/null 2>&1
 ! grep -q "WeTTY Extensions" "$r/sshd_config" && [ ! -e "$rd/sshd-local-password.sh" ] && ok "stop: the sshd_config block and the helper are gone" || bad "stop: sshd block or helper left"
+# an upgrade from the 1.0-2 script, which does not know the sshd helper: the helper must still end up in the root-owned folder
+old=$(git -C "$here" show v1.0-2:recipe/spk/wetty-exts/src/seamless.sh 2>/dev/null)
+if [ -n "$old" ]; then
+    mkroot; boot >/dev/null 2>&1; printf '%s\n' "$old" > "$rd/seamless.sh"; rm -f "$rd/sshd-local-password.sh"
+    echo 'version="4.2.1-5"' > "$r/pkg/INFO"   # the new package version: the old root copy runs first
+    boot >/dev/null 2>&1
+    [ -x "$rd/sshd-local-password.sh" ] && cmp -s "$rd/seamless.sh" "$SCRIPT" && [ "$(cat "$rd/VERSION")" = "4.2.1-5" ] && ok "upgrade from the 1.0-2 script: the new helper reaches the root-owned folder" || bad "upgrade from the old script left the helper out"
+else
+    echo "skip upgrade-from-1.0-2 test (no git tag here)"
+fi
 exit $fail

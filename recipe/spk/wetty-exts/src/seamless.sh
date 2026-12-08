@@ -143,9 +143,13 @@ install)
 start)
     # a different package version than the copies: an upgrade, so take the new files (the files a root-owned INFO says are
     # installed), then carry on with the new script
-    if [ "$(installed_version)" != "$(package_version)" ] || ! module_ok; then
+    if [ -n "${SEAMLESS_REEXEC}" ]; then
+        # the copy that was running before the upgrade copied only the files it knew of; this is the new script, so it
+        # completes the copy (a file added by the upgrade would otherwise never get to the root-owned folder)
         copy_files || exit 1
-        if [ -z "${SEAMLESS_REEXEC}" ] && [ -x "${ROOT_DIR}/seamless.sh" ]; then
+    elif [ "$(installed_version)" != "$(package_version)" ] || ! module_ok; then
+        copy_files || exit 1
+        if [ -x "${ROOT_DIR}/seamless.sh" ]; then
             SEAMLESS_REEXEC=1 exec sh "${ROOT_DIR}/seamless.sh" start
         fi
     fi
