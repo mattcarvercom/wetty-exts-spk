@@ -1,6 +1,6 @@
 SPK_NAME = wetty-exts
 SPK_VERS = 1.0
-SPK_REV = 1
+SPK_REV = 2
 SPK_ICON = src/wetty-exts.png
 
 # The PAM module and the sshpass stand-in are built from src/ by cross/wetty-exts (recipe/seed-source.sh packs them);
@@ -29,7 +29,7 @@ DESCRIPTION_RUS = Необязательные расширения для па�
 DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. Requiere una tarea en el Programador de tareas, que se muestra en el asistente de instalación, y WeTTY 4.2.1-3 o posterior.
 HOMEPAGE = https://github.com/mattcarvercom/wetty-exts-spk
 LICENSE = MIT
-CHANGELOG = "First release: password-less sign-in for WeTTY. The WeTTY window opens your shell with the DSM session you already have, after a one-time Task Scheduler step."
+CHANGELOG = "The package is shown as running again after WeTTY restarts. DSM stops what depends on WeTTY when it stops, and the task now starts this package again. Nothing about the sign-in changed."
 
 # No service: the work is done by a root Task Scheduler task that the install wizard describes (DSM 7 does not let a package run
 # anything as root), and by WeTTY itself, which looks for this package when it starts.

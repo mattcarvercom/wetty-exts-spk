@@ -134,6 +134,7 @@ and every login works as before; the module copy stays in `/usr/local/lib/wetty-
 
 - **Still asked for a password after the setup:** check `/var/packages/wetty/var/ssh-target`: it should end in `seamless`. If not, is the line in `/etc/pam.d/sshd` (`grep pam_dsm_session /etc/pam.d/sshd`)? Select the Task Scheduler task and click Run. After a DSM update that replaced the file, the task puts the line back at the next boot. WeTTY chooses how it signs in only when it starts, so the task restarts it when this changes. With the OpenSSH package only, see below.
 - **The package installs but nothing changes:** it does nothing until the task has run once. See *If the setup was forgotten, mangled or missed*.
+- **Package Center shows WeTTY Extensions as stopped:** DSM stops a package when the package it depends on (WeTTY) stops, and does not start it again. The sign-in does not depend on this package running, only on its files. The Task Scheduler task starts it again: select the task and click Run (it also does this at every boot).
 - **WeTTY is older than 4.2.1-3:** this package depends on WeTTY 4.2.1-3 or newer and refuses to install otherwise; update WeTTY first.
 
 ## The OpenSSH package

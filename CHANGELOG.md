@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0-2
+
+- Package Center shows the package as running after WeTTY restarts. DSM stops the packages that depend on WeTTY whenever WeTTY stops and does not start them again, so the package showed as stopped after the setup task restarted WeTTY (the sign-in itself was never affected: WeTTY only looks for this package's files). The task now starts the package again, and so does every later run of it, including the one at boot. If you stop and start WeTTY yourself in Package Center, the package stays stopped until the task runs again (the next boot, or select the task and click Run).
+
 ## 1.0-1
 
 First release. Password-less sign-in for the [WeTTY](https://github.com/mattcarvercom/wetty-spk) package (4.2.1-3 or newer): the WeTTY window opens your shell with the DSM session you already have, without asking for your password again.

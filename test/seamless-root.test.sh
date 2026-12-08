@@ -22,7 +22,7 @@ d=$(dirname "$0"); echo "$1 $2" >> "$d/calls"
 case "$1" in
 status) [ -f "$d/state/$2" ] && echo '{"status":"running"}' || echo '{"status":"stop"}' ;;
 start) : > "$d/state/$2" ;;
-stop) rm -f "$d/state/$2" ;;
+stop) rm -f "$d/state/$2"; [ "$2" = wetty ] && rm -f "$d/state/wetty-exts" ;;   # DSM stops what depends on WeTTY
 esac
 SH
     chmod +x "$r/synopkg"; : > "$r/calls"
@@ -61,10 +61,13 @@ cmp -s "$r/pkg/var/pam-sshd.orig" "$DSM_PAM" && ok "start: a backup of DSM's ori
 [ "$(stat -c %a "$r/pam_sshd")" = 644 ] && ok "start: the file keeps its mode" || bad "start: mode $(stat -c %a "$r/pam_sshd")"
 [ -z "$(ls "$r"/*.wetty.* "$r/pkg/var"/pam-work.* 2>/dev/null)" ] && ok "start: no temporary files left" || bad "start: leftovers"
 [ "$(calls stop wetty)" = 1 ] && [ "$(calls start wetty)" = 1 ] && ok "start: WeTTY is restarted so it signs in without a password" || bad "start: WeTTY not restarted (stop $(calls stop wetty) start $(calls start wetty))"
+[ -f "$r/state/wetty-exts" ] && ok "start: this package is started again after the restart (DSM stops what depends on WeTTY)" || bad "start: this package left stopped"
 
 echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; cp "$r/pam_sshd" "$r/before"; boot >/dev/null 2>&1
 cmp -s "$r/before" "$r/pam_sshd" && ok "start again: the file is untouched (idempotent)" || bad "start again: file changed"
 [ "$(calls stop wetty)" = 0 ] && ok "start again: WeTTY already password-less: not restarted" || bad "start again: needless restart"
+rm -f "$r/state/wetty-exts"; : > "$r/calls"; boot >/dev/null 2>&1
+[ -f "$r/state/wetty-exts" ] && [ "$(calls stop wetty)" = 0 ] && ok "start again: a stopped package is started, without restarting WeTTY" || bad "start again: not started"
 
 # a DSM update replaces the file: the next boot puts the line back; a line with another path is replaced, not duplicated
 cp "$DSM_PAM" "$r/pam_sshd"; boot >/dev/null 2>&1; [ "$(ours)" = 1 ] && ok "start after a DSM update that replaced the file: the line is back" || bad "start after update"
@@ -107,4 +110,6 @@ mkroot; boot >/dev/null 2>&1; ctl status >/dev/null 2>&1; [ $? -eq 0 ] && ok "st
 ctl stop >/dev/null 2>&1; ctl_from pkg status >/dev/null 2>&1; [ $? -eq 3 ] && ok "status: 3 when not in place" || bad "status not in place"
 out=$(mkroot; boot >/dev/null 2>&1; ctl bogus 2>&1); echo "$out" | grep -q usage && ok "unknown command gives usage" || bad "usage: $out"
 out=$(WETTY_SEAMLESS_TEST= sh "$SCRIPT" start 2>&1); [ "$(id -u)" = 0 ] || { echo "$out" | grep -q "must run as root" && ok "refuses to run as a normal user" || bad "ran as a normal user"; }
+mkroot; boot >/dev/null 2>&1
+[ ! -f "$r/state/wetty-exts" ] && [ "$(calls start wetty-exts)" = 0 ] && ok "start: WeTTY not running: nothing is started" || bad "start: started something while WeTTY is stopped"
 exit $fail

@@ -114,12 +114,24 @@ pam_remove() {
 # WeTTY chooses how it signs in only when it starts (ssh-target: "<port> <dsm|openssh> [seamless]"), so restart it when that
 # changes (only if it is running; open WeTTY windows end, which is the point). $1 = on (want seamless) or off.
 WETTY_TARGET_FILE="${WETTY_TARGET_FILE:-${WETTY_PKG}/var/ssh-target}"
+wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"running"'; }
+
+# DSM stops the packages that depend on WeTTY (this one) whenever WeTTY stops, and does not start them again, so Package Center
+# would show this package as stopped after every restart of WeTTY. Start it again, once WeTTY is up. Nothing here depends on
+# this package running (WeTTY only looks for its files); this only keeps its status honest.
+start_self() {
+    wetty_running || return 0
+    "${SYNOPKG}" status wetty-exts 2>/dev/null | grep -q '"status":"running"' && return 0
+    "${SYNOPKG}" start wetty-exts >/dev/null 2>&1
+}
+
 sync_wetty() {
-    "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"running"' || return 0
+    wetty_running || return 0
     case "$(cat "${WETTY_TARGET_FILE}" 2>/dev/null)" in *seamless*) cur=on ;; *) cur=off ;; esac
     [ "${cur}" = "$1" ] && return 0
     "${SYNOPKG}" stop wetty >/dev/null 2>&1
     "${SYNOPKG}" start wetty >/dev/null 2>&1
+    n=0; while ! wetty_running && [ "${n}" -lt 20 ]; do n=$((n + 1)); sleep 1; done
 }
 
 case "$1" in
@@ -138,10 +150,12 @@ start)
     fi
     pam_apply || exit 1
     sync_wetty on
+    start_self
     ;;
 stop)
     pam_remove || exit 1
     sync_wetty off
+    start_self
     # last: this script may be the copy being deleted (it is already read into memory, so that is fine)
     rm -f "${ROOT_DIR}/pam_dsm_session.so" "${ROOT_DIR}/seamless.sh" "${ROOT_DIR}/VERSION" "${ROOT_DIR}/VERSION.new"
     rmdir "${ROOT_DIR}" 2>/dev/null
