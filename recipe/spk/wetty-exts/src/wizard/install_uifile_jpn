@@ -9,7 +9,7 @@
         "desc": "<ol><li><b>コントロール パネル &gt; タスク スケジューラ</b> を開き、<b>作成 &gt; トリガーされたタスク &gt; ユーザー定義のスクリプト</b> を選びます。</li><li><b>全般</b> タブ: 名前は <i>WeTTY Extensions</i>、ユーザーは <b>root</b>、イベントは <b>ブートアップ</b>。</li><li><b>タスク設定</b> タブの <i>コマンドを実行</i>: <code>[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start</code></li><li>保存し、タスクを選択して <b>実行</b> をクリックします。WeTTY が再起動します (開いている WeTTY ウィンドウは閉じます)。</li></ol>"
       },
       {
-        "desc": "このタスクは、root 所有のフォルダー /usr/local/lib/wetty にモジュールをコピーし、DSM の /etc/pam.d/sshd に 1 行を追加します。パスワードとキーには影響せず、DSM セッションはこの NAS 自身からのみ受け付けられます。 root のタスクを保存するとき、DSM はあなたの DSM パスワードを要求します。WeTTY がそれを見ることはありません。タスクを作成しなかった場合やコマンドが間違っていた場合も問題は起きず、WeTTY はこれまでどおりパスワードを求めます。確認と修正の方法は WeTTY Extensions のドキュメントを参照してください。"
+        "desc": "このタスクは、root 所有のフォルダー /usr/local/lib/wetty-exts にモジュールをコピーし、DSM の /etc/pam.d/sshd に 1 行を追加します。パスワードとキーには影響せず、DSM セッションはこの NAS 自身からのみ受け付けられます。 root のタスクを保存するとき、DSM はあなたの DSM パスワードを要求します。WeTTY がそれを見ることはありません。タスクを作成しなかった場合やコマンドが間違っていた場合も問題は起きず、WeTTY はこれまでどおりパスワードを求めます。確認と修正の方法は WeTTY Extensions のドキュメントを参照してください。"
       }
     ]
   }

@@ -9,7 +9,7 @@
         "desc": "<ol><li>Open <b>Control Panel &gt; Task Scheduler</b>, then <b>Create &gt; Triggered Task &gt; User-defined script</b>.</li><li><b>General</b> tab: name it <i>WeTTY Extensions</i>, user <b>root</b>, event <b>Boot-up</b>.</li><li><b>Task Settings</b> tab, <i>Run command</i>: <code>[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start</code></li><li>Save, then select the task and click <b>Run</b>. WeTTY restarts (open WeTTY windows end).</li></ol>"
       },
       {
-        "desc": "The task copies a module to the root-owned folder /usr/local/lib/wetty and adds one line to DSM's /etc/pam.d/sshd. Passwords and keys are not affected, and the DSM session is only accepted from this NAS itself. DSM asks for your DSM password when you save a root task; WeTTY never sees it. If the task is skipped or the command is wrong, nothing breaks: WeTTY just keeps asking for your password. The documentation of WeTTY Extensions explains how to check and fix it."
+        "desc": "The task copies a module to the root-owned folder /usr/local/lib/wetty-exts and adds one line to DSM's /etc/pam.d/sshd. Passwords and keys are not affected, and the DSM session is only accepted from this NAS itself. DSM asks for your DSM password when you save a root task; WeTTY never sees it. If the task is skipped or the command is wrong, nothing breaks: WeTTY just keeps asking for your password. The documentation of WeTTY Extensions explains how to check and fix it."
       }
     ]
   }
