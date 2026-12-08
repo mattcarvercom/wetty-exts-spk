@@ -10,13 +10,15 @@ make -s -C "$here" CC="${CC:-cc}" CFLAGS="-Werror" sshpass >/dev/null
 cp "$here/sshpass" "$t/"
 
 cat > "$t/gate.py" <<'PY'
-import socket, sys
+import socket, sys, os, time
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(8)
 open(sys.argv[2], "w").write("up")
 while True:
     c, _ = s.accept()
     u = c.recv(300).decode().strip()
     open(sys.argv[3], "a").write(u + "\n")
+    if os.path.exists(sys.argv[1] + ".slow"):
+        time.sleep(1)   # a slow answer: the shim is waiting on the socket while the window is resized
     c.sendall((("DSM1|id=%s|tok|10.0.0.5" % u) if u == "alice" else "").encode() + b"\n")
     c.close()
 PY
@@ -62,8 +64,12 @@ def pump(t):
         out += d
     return True
 alive = True
+t0 = time.time(); nres = 0
 while time.time() < end and alive:
-    alive = pump(0.3)
+    alive = pump(0.05 if env.get('RUN_RESIZE_EARLY') else 0.3)
+    if env.get('RUN_RESIZE_EARLY') and time.time() - t0 < 1.3 and time.time() - t0 > nres * 0.08:
+        nres += 1
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 24 + nres % 5, 80 + nres % 7, 0, 0))   # the browser resizing while the shim waits
     if b'SIZE:' in out and not resized:
         resized = True
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 100, 0, 0))   # like WeTTY resizing the window
@@ -105,6 +111,15 @@ has "alice@127.0.0.1's password:" && has 'GOT:[my real password]' && ok "no gate
 out=$(python3 "$t/run.py" -- 2>&1 || true)
 out=$(python3 "$t/run.py" "$t/sshpass" 2>&1 || true)
 has 'usage: sshpass' && has 'STATUS:99' && ok "wrong usage: usage text and status 99" || bad "usage: $out"
+
+# resizes arriving while the gate is being asked (a slow answer) must not lose the answer: the read on the socket is
+# interrupted by SIGWINCH even with SA_RESTART, and that is not "the gate said nothing"
+: > "$t/s.sock.slow"
+for n in 1 2 3; do
+    out=$(python3 "$t/run.py" RUN_RESIZE_EARLY=1 "$t/sshpass" -p x "$t/fakessh")
+    has 'GOT:[DSM1|id=alice|tok|10.0.0.5]' && ok "window resizes while waiting for the gate: the proof is still typed (run $n)" || bad "resize during the gate wait lost the proof (run $n): $out"
+done
+rm -f "$t/s.sock.slow"
 
 # a prompt that is not a "<user>@<host>'s password:" one is left alone
 cat > "$t/otherssh" <<'SH'

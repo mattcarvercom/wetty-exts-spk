@@ -91,7 +91,10 @@ static int ask_gate(const char *user, char *out, size_t outsz)
     struct timeval tv = {3, 0};
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-    if (connect(fd, (struct sockaddr *)&sa, sizeof sa) < 0) {
+    int cr;
+    while ((cr = connect(fd, (struct sockaddr *)&sa, sizeof sa)) < 0 && errno == EINTR) {
+    }
+    if (cr < 0) {
         close(fd);
         return -1;
     }
@@ -102,8 +105,13 @@ static int ask_gate(const char *user, char *out, size_t outsz)
         return -1;
     }
     size_t got = 0;
+    time_t deadline = time(NULL) + 3;
     for (;;) {
         ssize_t r = read(fd, out + got, outsz - 1 - got);
+        /* a read with a receive timeout is not restarted by SA_RESTART: a window resize (SIGWINCH) arriving while the
+         * gate is being asked ends it with EINTR, which is not an answer */
+        if (r < 0 && errno == EINTR && time(NULL) < deadline)
+            continue;
         if (r <= 0)
             break;
         got += (size_t)r;

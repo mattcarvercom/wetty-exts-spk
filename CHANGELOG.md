@@ -2,6 +2,7 @@
 
 ## 1.0-2
 
+- Fixed: now and then the sign-in fell back to the password prompt. The helper that types the session proof waits briefly for the WeTTY gate to answer, and a window resize arriving in that moment cut the wait short, so it looked as if the gate had said nothing. The wait is now resumed after such an interruption.
 - Package Center shows the package as running after WeTTY restarts. DSM stops the packages that depend on WeTTY whenever WeTTY stops and does not start them again, so the package showed as stopped after the setup task restarted WeTTY (the sign-in itself was never affected: WeTTY only looks for this package's files). The task now starts the package again, and so does every later run of it, including the one at boot. If you stop and start WeTTY yourself in Package Center, the package stays stopped until the task runs again (the next boot, or select the task and click Run).
 
 ## 1.0-1
