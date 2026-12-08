@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0-5
+
+Security hardening from a review. None of these could be reached from the network.
+
+- The root task copies the module and its scripts only if each matches the SHA-256 listed in the package's `INFO`, which DSM keeps root-owned and replaces on upgrade. Before, a file changed in the package folder between an upgrade and the task's next run would have been copied and run as root. The first upgrade to 1.0-5 is still copied by the 1.0-4 script, which has no check.
+- The root task no longer writes its working files in the package's var folder, which the package user can write: they are in a private `mktemp` folder, and the backup of `/etc/pam.d/sshd` is renamed into place so a symlink at its name is never written through.
+- `sshd-local-password.sh` no longer runs the OpenSSH package's `sshd` as root (that binary belongs to the package's user): for that sshd it checks that only its block changed. It reloads an sshd only when the process in the pid file is really that sshd.
+- A session proof the PAM module refuses goes on to the rest of DSM's sign-in stack as `DSM1|denied`, so `pam_winbind` and `pam_ldap` never send the DSM session cookie and token to a directory server as a wrong password. The failed login is still recorded.
+- The PAM module closes every inherited descriptor before it runs `authenticate.cgi`, not only those below 64.
+- Documentation: what the loopback-only rule does and does not protect against, and the proof format of WeTTY 4.2.1-5 (the session cookie only; older WeTTY versions keep working).
+
 ## 1.0-4
 
 - Fixed: when an upgrade adds a file (1.0-3 added the sshd helper), it now reaches the root-owned folder. The copy that was running before the upgrade copied only the files it knew of, so the helper was missing after upgrading from 1.0-1 or 1.0-2. Fresh installs were not affected.
