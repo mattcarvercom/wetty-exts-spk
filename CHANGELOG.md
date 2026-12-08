@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 1.0-3
 
 - New helper `sshd-local-password.sh` (on, off, status): for sshd set to `PasswordAuthentication no`, allows password authentication for connections from the NAS itself only, so the password-less sign-in works while password login stays off for everyone else. Tested with password login off on DSM 7.4.1. Uninstalling removes what it added.
 
