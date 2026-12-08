@@ -12,7 +12,7 @@ It is a separate package on purpose. It adds a PAM module that DSM's SSH server 
 
 - DSM 7.2 or newer (x64, aarch64, armv7; the same CPUs as WeTTY).
 - The WeTTY package, **4.2.1-3 or newer** (Package Center installs the dependency check for you; install WeTTY from the same package source).
-- DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before.
+- DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before. To keep it off for everyone else and allow it only from the NAS itself, run `/usr/local/lib/wetty-exts/sshd-local-password.sh on` as root ([details](recipe/docs/packages/wetty-exts.md#if-password-login-is-switched-off-in-sshd)).
 
 ## OpenSSH package
 

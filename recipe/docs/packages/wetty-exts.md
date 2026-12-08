@@ -137,6 +137,25 @@ and every login works as before; the module copy stays in `/usr/local/lib/wetty-
 - **Package Center shows WeTTY Extensions as stopped:** DSM stops a package when the package it depends on (WeTTY) stops, and does not start it again. The sign-in does not depend on this package running, only on its files. The Task Scheduler task starts it again: select the task and click Run (it also does this at every boot).
 - **WeTTY is older than 4.2.1-3:** this package depends on WeTTY 4.2.1-3 or newer and refuses to install otherwise; update WeTTY first.
 
+## If password login is switched off in sshd
+
+The sign-in is typed at the password prompt of the SSH client, so sshd has to offer password authentication to the local connection. If you set `PasswordAuthentication no` in DSM's `/etc/ssh/sshd_config`, WeTTY still works but asks for your password or key. To keep password login off for everyone else and allow it only for connections from the NAS itself (127.0.0.1 and ::1), run this as root (SSH in, then `sudo -i`):
+
+```
+/usr/local/lib/wetty-exts/sshd-local-password.sh on
+```
+
+It appends a marked block at the end of `/etc/ssh/sshd_config`:
+
+```
+Match Address 127.0.0.1,::1
+    PasswordAuthentication yes
+```
+
+checks the result with `sshd -t` before replacing the file (the old one stays as `sshd_config.wetty-exts.bak`) and only reloads sshd, so running sessions stay connected. `off` removes the block again, `status` tells whether it is there, and uninstalling the package removes it too. Other machines on your network still get no password prompt: tested on DSM 7.4.1, where a LAN client was offered only `publickey` with the block in place. The proof that is typed is only good for a DSM session that is signed in and has a WeTTY window open right now.
+
+DSM rewrites `sshd_config` when you change the SSH settings in Control Panel, which removes the block: run `on` again afterwards. This helper changes DSM's sshd only, not the OpenSSH package's.
+
 ## The OpenSSH package
 
 WeTTY signs in to DSM's SSH first, and to the SynoCommunity OpenSSH package's sshd only when DSM's is off. The password-less sign-in works with DSM's sshd. For the OpenSSH package's sshd it needs that package to be built with PAM and to read DSM's `/etc/pam.d/sshd` with DSM's modules reachable (Linux-PAM built with `--enable-securedir=/lib/security`); without that, WeTTY detects it (`libpam` is missing from the sshd binaries) and asks for the password there, as before. Nothing in this package changes that package.

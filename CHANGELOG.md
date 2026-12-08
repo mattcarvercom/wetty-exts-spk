@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- New helper `sshd-local-password.sh` (on, off, status): for sshd set to `PasswordAuthentication no`, allows password authentication for connections from the NAS itself only, so the password-less sign-in works while password login stays off for everyone else. Tested with password login off on DSM 7.4.1. Uninstalling removes what it added.
+
 ## 1.0-2
 
 - Fixed: now and then the sign-in fell back to the password prompt. The helper that types the session proof waits briefly for the WeTTY gate to answer, and a window resize arriving in that moment cut the wait short, so it looked as if the gate had said nothing. The wait is now resumed after such an interruption.

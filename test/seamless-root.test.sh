@@ -3,6 +3,7 @@
 # no NAS, no root needed. Run from anywhere:   bash test/seamless-root.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
 SCRIPT="$here/../recipe/spk/wetty-exts/src/seamless.sh"
+SSHDPW="$here/../recipe/spk/wetty-exts/src/sshd-local-password.sh"
 DSM_PAM="$here/fixture-dsm-sshd.pam"      # DSM 7.4's /etc/pam.d/sshd as it ships
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 fail=0
@@ -14,6 +15,7 @@ mkroot() { # a fresh package folder (INFO, module, script), a copy of DSM's PAM 
     echo 'package="wetty"' > "$r/pkg/INFO"; echo 'version="4.2.1-4"' >> "$r/pkg/INFO"
     echo "module v1" > "$r/pkg/target/lib/security/pam_dsm_session.so"
     cp "$SCRIPT" "$r/pkg/target/share/seamless.sh"
+    cp "$SSHDPW" "$r/pkg/target/share/sshd-local-password.sh"
     cp "$DSM_PAM" "$r/pam_sshd"; chmod 644 "$r/pam_sshd"
     cat > "$r/synopkg" <<'SH'
 #!/bin/sh
@@ -41,6 +43,7 @@ ours() { grep -c pam_dsm_session "$r/pam_sshd"; }
 # ---- install and the root-owned copy -----------------------------------------------------------------------------------
 mkroot; ctl_from pkg install >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && cmp -s "$rd/pam_dsm_session.so" "$r/pkg/target/lib/security/pam_dsm_session.so" && cmp -s "$rd/seamless.sh" "$SCRIPT" && ok "install: the module and this script are copied to the root folder" || bad "install: rc=$rc"
+[ -x "$rd/sshd-local-password.sh" ] && ok "install: the sshd helper is copied to the root-owned folder too" || bad "install: no sshd helper"
 [ "$(cat "$rd/VERSION")" = "4.2.1-4" ] && ok "install: the version of the copies comes from the package's INFO" || bad "install: version '$(cat "$rd/VERSION")'"
 [ "$(stat -c %a "$rd/pam_dsm_session.so")" = 755 ] && [ "$(stat -c %a "$rd")" = 755 ] && ok "install: modes are 755 (nobody else can write)" || bad "install: modes"
 [ -z "$(ls -A "$rd" | grep '^\.')" ] && ok "install: no temporary files left" || bad "install: leftovers $(ls -A "$rd")"
@@ -112,4 +115,10 @@ out=$(mkroot; boot >/dev/null 2>&1; ctl bogus 2>&1); echo "$out" | grep -q usage
 out=$(WETTY_SEAMLESS_TEST= sh "$SCRIPT" start 2>&1); [ "$(id -u)" = 0 ] || { echo "$out" | grep -q "must run as root" && ok "refuses to run as a normal user" || bad "ran as a normal user"; }
 mkroot; boot >/dev/null 2>&1
 [ ! -f "$r/state/wetty-exts" ] && [ "$(calls start wetty-exts)" = 0 ] && ok "start: WeTTY not running: nothing is started" || bad "start: started something while WeTTY is stopped"
+# stop takes the optional sshd block out and removes the helper
+mkroot; boot >/dev/null 2>&1; printf 'Port 22\n' > "$r/sshd_config"
+SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent WETTY_SEAMLESS_TEST=1 sh "$rd/sshd-local-password.sh" on >/dev/null 2>&1
+grep -q "BEGIN WeTTY" "$r/sshd_config" || bad "stop test: block not added"
+SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent ctl stop >/dev/null 2>&1
+! grep -q "WeTTY Extensions" "$r/sshd_config" && [ ! -e "$rd/sshd-local-password.sh" ] && ok "stop: the sshd_config block and the helper are gone" || bad "stop: sshd block or helper left"
 exit $fail

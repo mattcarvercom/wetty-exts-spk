@@ -46,6 +46,7 @@ wetty_exts_extra_install:
 	# the root script (the Task Scheduler task copies it, and the module, to a root-owned folder before it runs anything)
 	install -m 755 -d $(STAGING_DIR)/share
 	install -m 755 src/seamless.sh $(STAGING_DIR)/share/seamless.sh
+	install -m 755 src/sshd-local-password.sh $(STAGING_DIR)/share/sshd-local-password.sh
 	# the PAM module and the sshpass stand-in built by cross/wetty-exts (installed into the same prefix)
 	install -m 755 -d $(STAGING_DIR)/lib/security $(STAGING_DIR)/bin
 	install -m 755 $(STAGING_INSTALL_PREFIX)/lib/security/pam_dsm_session.so $(STAGING_DIR)/lib/security/

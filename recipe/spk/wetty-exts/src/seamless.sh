@@ -11,7 +11,7 @@
 # refreshed only when the package version in DSM's own root-owned INFO file changes (an upgrade by an administrator).
 #   seamless.sh install       copy the module and this script to the root-owned folder (first time; "start" does upgrades)
 #   seamless.sh start         (re)apply: refresh the copies after an upgrade, put the PAM line in place, restart WeTTY if needed
-#   seamless.sh stop          take the line out, delete the copies, restart WeTTY if needed
+#   seamless.sh stop          take the line out (and the optional sshd_config block of sshd-local-password.sh), delete the copies, restart WeTTY if needed
 #   seamless.sh status        0 when the line is in place
 
 ROOT_DIR="${SEAMLESS_ROOT_DIR:-/usr/local/lib/wetty-exts}"
@@ -44,6 +44,7 @@ copy_files() {
     chmod 755 "${ROOT_DIR}"; [ "${IS_ROOT}" = 1 ] && chown root:root "${ROOT_DIR}"
     put_root_file "${PKG}/target/lib/security/pam_dsm_session.so" pam_dsm_session.so 755 || return 1
     put_root_file "${PKG}/target/share/seamless.sh" seamless.sh 755 || return 1
+    put_root_file "${PKG}/target/share/sshd-local-password.sh" sshd-local-password.sh 755 || return 1
     v=$(package_version)
     printf '%s\n' "${v}" > "${ROOT_DIR}/VERSION.new" && mv "${ROOT_DIR}/VERSION.new" "${ROOT_DIR}/VERSION"
 }
@@ -156,6 +157,9 @@ stop)
     pam_remove || exit 1
     sync_wetty off
     start_self
+    # what the optional sshd helper added to sshd_config goes too (it is ours, between marker lines)
+    [ -f "${ROOT_DIR}/sshd-local-password.sh" ] && sh "${ROOT_DIR}/sshd-local-password.sh" off >/dev/null 2>&1
+    rm -f "${ROOT_DIR}/sshd-local-password.sh"
     # last: this script may be the copy being deleted (it is already read into memory, so that is fine)
     rm -f "${ROOT_DIR}/pam_dsm_session.so" "${ROOT_DIR}/seamless.sh" "${ROOT_DIR}/VERSION" "${ROOT_DIR}/VERSION.new"
     rmdir "${ROOT_DIR}" 2>/dev/null
