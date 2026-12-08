@@ -10,6 +10,9 @@
       },
       {
         "desc": "该任务会将一个模块复制到 root 所有的文件夹 /usr/local/lib/wetty-exts，并在 DSM 的 /etc/pam.d/sshd 中添加一行。密码和密钥不受影响，DSM 会话仅接受来自 NAS 本机的请求。 保存 root 任务时，DSM 会要求输入您的 DSM 密码；WeTTY 不会看到该密码。如果跳过该任务或命令有误，不会有任何问题：WeTTY 仍会要求输入密码。检查和修复方法见 WeTTY Extensions 文档。"
+      },
+      {
+        "desc": "仅当您在 sshd 中关闭了密码登录时：登录需要 sshd 向本 NAS 自身提供密码提示。请以 root 身份运行一次 <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>。它仅允许来自本 NAS 的连接（DSM 的 sshd 和 OpenSSH 套件的 sshd）使用密码验证，绝不允许来自网络的连接；<code>off</code> 可撤销。文档说明了具体的更改内容。"
       }
     ]
   }

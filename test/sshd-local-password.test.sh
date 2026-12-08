@@ -41,6 +41,22 @@ orig; sh -c 'trap "echo hup > '"$t"'/got" HUP; while :; do sleep 0.1; done' & p=
 run on >/dev/null 2>&1; sleep 0.5; [ -f "$t/got" ] && ok "on: sshd is reloaded (SIGHUP)" || bad "no reload"
 kill $p 2>/dev/null
 
+# two sshds: DSM's and the OpenSSH package's, each with its own file, binary and pid file
+orig; printf 'Port 22022\nPasswordAuthentication no\nKexAlgorithms mlkem768x25519-sha256\n' > "$t/oconf"; chmod 640 "$t/oconf"
+cp "$t/conf" "$t/before"; cp "$t/oconf" "$t/obefore"
+both() { OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/fakesshd" OPENSSH_PIDFILE="$t/opid" run "$@"; }
+out=$(both on 2>&1); [ $? -eq 0 ] && grep -q "BEGIN WeTTY" "$t/conf" && grep -q "BEGIN WeTTY" "$t/oconf" && ok "on, no name: both sshd configurations get the block" || bad "both: $out"
+[ "$(stat -c %a "$t/oconf")" = 640 ] && ok "the mode of the file is kept" || bad "mode: $(stat -c %a "$t/oconf")"
+both status >/dev/null && ok "status, no name: 0 when both have it" || bad "status both"
+both off openssh >/dev/null 2>&1; grep -q "BEGIN WeTTY" "$t/conf" && ! grep -q "BEGIN WeTTY" "$t/oconf" && cmp -s "$t/oconf" "$t/obefore" && ok "off openssh: only that one is taken out, and it is exactly as before" || bad "off openssh"
+both status >/dev/null 2>&1; [ $? -eq 3 ] && ok "status, no name: 3 when one is missing" || bad "status one missing"
+both off dsm >/dev/null 2>&1; cmp -s "$t/conf" "$t/before" && ok "off dsm: DSM's is exactly as before" || bad "off dsm"
+both on openssh >/dev/null 2>&1; grep -q "BEGIN WeTTY" "$t/oconf" && ! grep -q "BEGIN WeTTY" "$t/conf" && ok "on openssh: only the OpenSSH package's" || bad "on openssh"
+both off >/dev/null 2>&1
+rm -f "$t/oconf"; out=$(both on openssh 2>&1); rc=$?; [ $rc -ne 0 ] && echo "$out" | grep -q "no sshd configuration" && ok "a named sshd without a configuration: says so, nothing is made up" || bad "missing config: $rc $out"
+out=$(both on 2>&1); [ $? -eq 0 ] && grep -q "BEGIN WeTTY" "$t/conf" && ok "no name, OpenSSH package has no configuration yet: DSM's only, no error" || bad "no name, no openssh: $out"
+out=$(run on nonsense 2>&1); [ $? -eq 2 ] && ok "an unknown name gives usage" || bad "unknown name: $out"
+
 # the real sshd, when there is one
 real=$(command -v sshd || ls /usr/sbin/sshd 2>/dev/null)
 if [ -n "$real" ]; then

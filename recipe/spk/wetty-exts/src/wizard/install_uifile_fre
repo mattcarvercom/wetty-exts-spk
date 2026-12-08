@@ -10,6 +10,9 @@
       },
       {
         "desc": "La tâche copie un module dans le dossier /usr/local/lib/wetty-exts (propriété de root) et ajoute une ligne au fichier /etc/pam.d/sshd de DSM. Les mots de passe et les clés ne sont pas affectés, et la session DSM n'est acceptée que depuis le NAS lui-même. DSM demande votre mot de passe DSM lorsque vous enregistrez une tâche root ; WeTTY ne le voit jamais. Si la tâche est omise ou la commande incorrecte, rien ne casse : WeTTY continue simplement à demander votre mot de passe. La documentation de WeTTY Extensions explique comment vérifier et corriger."
+      },
+      {
+        "desc": "Seulement si vous avez désactivé la connexion par mot de passe dans sshd : la connexion a besoin que sshd propose une invite de mot de passe à ce NAS lui-même. Exécutez une fois en tant que root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Cela autorise l'authentification par mot de passe uniquement pour les connexions depuis ce NAS (le sshd de DSM et celui du paquet OpenSSH), jamais depuis le réseau ; <code>off</code> l'annule. La documentation explique ce qui est modifié."
       }
     ]
   }

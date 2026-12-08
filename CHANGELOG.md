@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0-4
+
+- Fixed: when an upgrade adds a file (1.0-3 added the sshd helper), it now reaches the root-owned folder. The copy that was running before the upgrade copied only the files it knew of, so the helper was missing after upgrading from 1.0-1 or 1.0-2. Fresh installs were not affected.
+- `sshd-local-password.sh` now covers both sshds: DSM's and the SynoCommunity OpenSSH package's (`on`, `off`, `status`, with `dsm` or `openssh` to pick one; without a name every sshd it finds). It checks the result with that sshd's own `sshd -t` and keeps the owner and mode of the file. Tested with DSM 7.4.1's sshd and the OpenSSH package 10.6p2 built from SynoCommunity/spksrc#7872.
+- Documentation corrected: saving the SSH settings in DSM's Control Panel does not remove the sshd block (DSM edits its `sshd_config` in place; checked by switching SSH off and on and by saving the cipher list). The OpenSSH section now says what that package does and does not provide yet.
+- The install and uninstall wizards mention the helper, in all nine languages.
+
 ## 1.0-3
 
 - New helper `sshd-local-password.sh` (on, off, status): for sshd set to `PasswordAuthentication no`, allows password authentication for connections from the NAS itself only, so the password-less sign-in works while password login stays off for everyone else. Tested with password login off on DSM 7.4.1. Uninstalling removes what it added.

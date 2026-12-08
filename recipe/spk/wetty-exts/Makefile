@@ -1,6 +1,6 @@
 SPK_NAME = wetty-exts
 SPK_VERS = 1.0
-SPK_REV = 3
+SPK_REV = 4
 SPK_ICON = src/wetty-exts.png
 
 # The PAM module and the sshpass stand-in are built from src/ by cross/wetty-exts (recipe/seed-source.sh packs them);
@@ -29,7 +29,7 @@ DESCRIPTION_RUS = Необязательные расширения для па�
 DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. Requiere una tarea en el Programador de tareas, que se muestra en el asistente de instalación, y WeTTY 4.2.1-3 o posterior.
 HOMEPAGE = https://github.com/mattcarvercom/wetty-exts-spk
 LICENSE = MIT
-CHANGELOG = "New helper for people who switched password login off in sshd: it allows password authentication only for connections from the NAS itself, so the password-less sign-in keeps working. Optional and off by default."
+CHANGELOG = "Fixes the upgrade so that files added by an upgrade reach the root-owned folder. The sshd helper now covers DSM and the OpenSSH package. Documentation and wizard translations updated."
 
 # No service: the work is done by a root Task Scheduler task that the install wizard describes (DSM 7 does not let a package run
 # anything as root), and by WeTTY itself, which looks for this package when it starts.

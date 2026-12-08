@@ -10,6 +10,9 @@
       },
       {
         "desc": "The task copies a module to the root-owned folder /usr/local/lib/wetty-exts and adds one line to DSM's /etc/pam.d/sshd. Passwords and keys are not affected, and the DSM session is only accepted from this NAS itself. DSM asks for your DSM password when you save a root task; WeTTY never sees it. If the task is skipped or the command is wrong, nothing breaks: WeTTY just keeps asking for your password. The documentation of WeTTY Extensions explains how to check and fix it."
+      },
+      {
+        "desc": "Only if you switched password login off in sshd: the sign-in needs sshd to offer a password prompt to this NAS itself. Run <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code> once as root. It allows password authentication only for connections from this NAS (DSM's sshd and the OpenSSH package's), never from the network; <code>off</code> undoes it. The documentation explains what it changes."
       }
     ]
   }

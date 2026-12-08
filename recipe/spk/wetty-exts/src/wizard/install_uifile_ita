@@ -10,6 +10,9 @@
       },
       {
         "desc": "L'attività copia un modulo nella cartella /usr/local/lib/wetty-exts (di proprietà di root) e aggiunge una riga al file /etc/pam.d/sshd di DSM. Password e chiavi non sono interessate e la sessione DSM è accettata solo dal NAS stesso. DSM richiede la tua password DSM quando salvi un'attività root; WeTTY non la vede mai. Se l'attività viene saltata o il comando è errato, non si rompe nulla: WeTTY continua semplicemente a chiedere la password. La documentazione di WeTTY Extensions spiega come verificare e correggere."
+      },
+      {
+        "desc": "Solo se hai disattivato l'accesso con password in sshd: l'accesso richiede che sshd offra una richiesta di password a questo stesso NAS. Esegui una volta come root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Consente l'autenticazione con password solo per le connessioni da questo NAS (sshd di DSM e quello del pacchetto OpenSSH), mai dalla rete; <code>off</code> annulla la modifica. La documentazione spiega cosa cambia."
       }
     ]
   }

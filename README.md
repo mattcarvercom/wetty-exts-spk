@@ -12,11 +12,11 @@ It is a separate package on purpose. It adds a PAM module that DSM's SSH server 
 
 - DSM 7.2 or newer (x64, aarch64, armv7; the same CPUs as WeTTY).
 - The WeTTY package, **4.2.1-3 or newer** (Package Center installs the dependency check for you; install WeTTY from the same package source).
-- DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before. To keep it off for everyone else and allow it only from the NAS itself, run `/usr/local/lib/wetty-exts/sshd-local-password.sh on` as root ([details](recipe/docs/packages/wetty-exts.md#if-password-login-is-switched-off-in-sshd)).
+- DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before. To keep it off for everyone else and allow it only from the NAS itself, run `/usr/local/lib/wetty-exts/sshd-local-password.sh on` as root, for DSM's sshd and the OpenSSH package's ([details](recipe/docs/packages/wetty-exts.md#if-password-login-is-switched-off-in-sshd)).
 
 ## OpenSSH package
 
-Works with DSM's own SSH service today. Support for the SynoCommunity OpenSSH package's sshd (the quantum-resistant one) is planned: it needs that package built with PAM so it can load DSM's modules, see [the documentation](recipe/docs/packages/wetty-exts.md#the-openssh-package). Until then WeTTY asks for the password there, as before.
+Works with DSM's own SSH service today. For the SynoCommunity OpenSSH package's sshd (the quantum-resistant one, [#7872](https://github.com/SynoCommunity/spksrc/pull/7872)) the sign-in is planned: that package has to be built with PAM so it can load DSM's modules, see [the documentation](recipe/docs/packages/wetty-exts.md#the-openssh-package). Until then WeTTY asks for the password there, as before. `sshd-local-password.sh` (see Requirements) already handles that package's password-off default.
 
 ## Install and set up
 

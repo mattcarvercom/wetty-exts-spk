@@ -10,6 +10,9 @@
       },
       {
         "desc": "Die Aufgabe kopiert ein Modul in den root-eigenen Ordner /usr/local/lib/wetty-exts und fügt der Datei /etc/pam.d/sshd von DSM eine Zeile hinzu. Passwörter und Schlüssel bleiben unberührt, und die DSM-Sitzung wird nur vom NAS selbst akzeptiert. DSM verlangt beim Speichern einer Root-Aufgabe Ihr DSM-Passwort; WeTTY sieht es nie. Wird die Aufgabe übersprungen oder der Befehl ist falsch, geht nichts kaputt: WeTTY fragt dann einfach weiter nach Ihrem Passwort. Die Dokumentation von WeTTY Extensions erklärt, wie man das prüft und behebt."
+      },
+      {
+        "desc": "Nur wenn Sie die Passwortanmeldung in sshd ausgeschaltet haben: Die Anmeldung braucht eine Passwortabfrage von sshd für dieses NAS selbst. Führen Sie einmal als root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code> aus. Das erlaubt die Passwortauthentifizierung nur für Verbindungen von diesem NAS (sshd von DSM und vom OpenSSH-Paket), nie aus dem Netzwerk; <code>off</code> macht es rückgängig. Die Dokumentation erklärt, was geändert wird."
       }
     ]
   }

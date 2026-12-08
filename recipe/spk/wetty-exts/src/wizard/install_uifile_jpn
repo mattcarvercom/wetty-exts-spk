@@ -10,6 +10,9 @@
       },
       {
         "desc": "このタスクは、root 所有のフォルダー /usr/local/lib/wetty-exts にモジュールをコピーし、DSM の /etc/pam.d/sshd に 1 行を追加します。パスワードとキーには影響せず、DSM セッションはこの NAS 自身からのみ受け付けられます。 root のタスクを保存するとき、DSM はあなたの DSM パスワードを要求します。WeTTY がそれを見ることはありません。タスクを作成しなかった場合やコマンドが間違っていた場合も問題は起きず、WeTTY はこれまでどおりパスワードを求めます。確認と修正の方法は WeTTY Extensions のドキュメントを参照してください。"
+      },
+      {
+        "desc": "sshd でパスワードログインを無効にしている場合のみ：サインインには、sshd がこの NAS 自身に対してパスワード入力を求める必要があります。root で <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code> を一度実行してください。この NAS からの接続（DSM の sshd と OpenSSH パッケージの sshd）に限りパスワード認証を許可し、ネットワークからは許可しません。<code>off</code> で元に戻せます。変更内容はドキュメントに説明があります。"
       }
     ]
   }

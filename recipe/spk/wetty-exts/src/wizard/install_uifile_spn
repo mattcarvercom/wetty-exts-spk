@@ -10,6 +10,9 @@
       },
       {
         "desc": "La tarea copia un módulo en la carpeta /usr/local/lib/wetty-exts (propiedad de root) y añade una línea al archivo /etc/pam.d/sshd de DSM. Las contraseñas y las claves no se ven afectadas, y la sesión de DSM solo se acepta desde el propio NAS. DSM pide su contraseña de DSM al guardar una tarea de root; WeTTY nunca la ve. Si se omite la tarea o el comando es incorrecto, no se rompe nada: WeTTY seguirá pidiendo la contraseña. La documentación de WeTTY Extensions explica cómo comprobarlo y corregirlo."
+      },
+      {
+        "desc": "Solo si ha desactivado el inicio de sesión con contraseña en sshd: el inicio de sesión necesita que sshd ofrezca una solicitud de contraseña a este propio NAS. Ejecute una vez como root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Permite la autenticación con contraseña solo para conexiones desde este NAS (el sshd de DSM y el del paquete OpenSSH), nunca desde la red; <code>off</code> lo deshace. La documentación explica qué cambia."
       }
     ]
   }
