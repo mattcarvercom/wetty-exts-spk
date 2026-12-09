@@ -192,28 +192,32 @@ long; both run the same script.
 ## Installing the OpenSSH package later
 
 WeTTY picks the sshd it signs in to when it starts, and WeTTY Extensions sets up the sign-in when its boot-up task runs. If you
-install the SynoCommunity OpenSSH package after WeTTY and WeTTY Extensions, neither notices by itself until the next boot. After
-installing it:
+install the SynoCommunity OpenSSH package after WeTTY and WeTTY Extensions, neither notices by itself until the next boot. The
+easy way:
 
 1. Start the OpenSSH package once in Package Center, so it writes its `sshd_config`, and set it up as its documentation says.
-2. That sshd ships with password login off. As root, allow it from the NAS itself only:
+2. Uninstall WeTTY Extensions, then install it again. WeTTY restarts and picks its sshd again (open WeTTY windows end).
+3. If you switched DSM's own SSH service off, WeTTY now uses the OpenSSH package's sshd, which ships with password login off.
+   As root, allow it from the NAS itself only:
 
     ```
     /usr/local/lib/wetty-exts/sshd-local-password.sh on openssh
     ```
 
-3. If you switched DSM's own SSH service off, WeTTY now has to move to the OpenSSH package's sshd: in Package Center **Stop**,
-   then **Run** WeTTY (open WeTTY windows end). DSM stops WeTTY Extensions together with WeTTY.
-4. Run the boot-up script, which checks the setup and starts WeTTY Extensions again:
+    Do this after the reinstall: uninstalling removes it.
+4. Check: `cat /var/packages/wetty/var/ssh-target` names `openssh` when WeTTY uses that sshd.
 
-    ```
-    sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
-    ```
+Without reinstalling, do the same by hand: step 1, then step 3, then, if DSM's SSH service is off, **Stop** and **Run** WeTTY in
+Package Center (DSM stops WeTTY Extensions together with WeTTY), then run the boot-up script, which checks the setup and starts
+WeTTY Extensions again:
 
-    (or select `wetty-exts-bootup` in Task Scheduler and click **Run**).
-5. Check: `cat /var/packages/wetty/var/ssh-target` names `openssh` when WeTTY uses that sshd.
+```
+sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
+```
 
-As long as DSM's SSH service stays on, WeTTY keeps using it and steps 3 to 5 change nothing. With the OpenSSH package's sshd
+(or select `wetty-exts-bootup` in Task Scheduler and click **Run**), then step 4.
+
+As long as DSM's SSH service stays on, WeTTY keeps using it and none of this changes anything. With the OpenSSH package's sshd
 the sign-in is password-less only once that package is built with PAM (see *The OpenSSH package* below); until then WeTTY asks
 for your password there.
 
