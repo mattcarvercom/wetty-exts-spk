@@ -50,8 +50,9 @@ command to paste into **Control Panel > Task Scheduler > Create > Triggered Task
 command checks the SHA-256 of the root-owned copy of the script in `/var/packages/wetty-exts/scripts/` before it runs it. Save,
 then **Run** the boot-up task. The same steps, and commands to run over SSH, are in *Manual setup and commands* below.
 
-**Upgrading from 1.0-5 or earlier:** the *WeTTY Extensions* task you created by hand is no longer needed; delete it. Leaving it
-does no harm (both runs do the same thing, one at a time), but it is not removed when you uninstall.
+**Upgrading from 1.0-5 or earlier:** the boot-up task you created by hand is no longer needed. The boot-up task deletes it, under
+any name, if its command is exactly the one the earlier versions documented (its first part runs the package's own script as
+root whenever the copies are missing). If you changed that command, it is kept and the log says so: delete it in Task Scheduler.
 
 ### If the setup was forgotten, mangled or missed
 

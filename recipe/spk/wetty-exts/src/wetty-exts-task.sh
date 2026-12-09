@@ -10,6 +10,8 @@
 # (puts the PAM line in place, restarts WeTTY when it needs to). Nothing in the package folder is ever executed by root.
 # stop runs the root-owned seamless.sh stop (takes the PAM line out, deletes the copies) only when the package is being uninstalled:
 # at a NAS shutdown it changes nothing, so the PAM file is not rewritten twice per reboot (start checks everything again at boot).
+# Both also delete the boot-up task that versions before 1.0-6 had the administrator create by hand, if its command is exactly the
+# documented one (LEGACY_COMMAND): its first part would run the package's own seamless.sh as root whenever the copies are missing.
 #
 # Written for /bin/sh, without a percent sign anywhere: DSM refuses one in a task command.
 
@@ -17,6 +19,11 @@ PKG="${WETTY_EXTS_PKG:-/var/packages/wetty-exts}"
 ROOT_DIR="${SEAMLESS_ROOT_DIR:-/usr/local/lib/wetty-exts}"
 LOG="${WETTY_EXTS_TASK_LOG:-/var/log/packages/wetty-exts.log}"
 LOCK="${WETTY_EXTS_TASK_LOCK:-/run/wetty-exts-task.lock}"
+SYNOWEBAPI="${SYNOWEBAPI:-/usr/syno/bin/synowebapi}"
+JQ="${JQ:-jq}"
+# The command of the Task Scheduler task that versions before 1.0-6 had the administrator create by hand. Its first part runs the
+# package's own seamless.sh as root whenever the root-owned copy is missing, so a task with exactly this command is deleted.
+LEGACY_COMMAND='[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start'
 WAIT_STEPS="${WETTY_EXTS_TASK_WAIT:-120}"   # 5 s each: how long start waits for the package (10 minutes)
 SLEEP="${WETTY_EXTS_TASK_SLEEP:-5}"
 ROOT_FILES="lib/security/pam_dsm_session.so:pam_dsm_session.so share/seamless.sh:seamless.sh share/sshd-local-password.sh:sshd-local-password.sh"
@@ -72,19 +79,39 @@ copy_files() {
     echo "$(package_version)" > "${ROOT_DIR}/VERSION.new" && mv "${ROOT_DIR}/VERSION.new" "${ROOT_DIR}/VERSION"
 }
 
-# One run at a time (a boot, the wizard, and a task made by hand before 1.0-6 may overlap). The lock is a folder in /run (root
-# only, emptied at boot); one left by a run that died is taken over.
+# One run at a time (a boot, the wizard, and a task made by hand before 1.0-6 may overlap): flock on a file in /run (root only,
+# emptied at boot). The kernel drops the lock when the run ends, however it ends, so no lock is ever left behind. Descriptor 9 is
+# closed for every command started while it is held, so nothing that outlives this run (WeTTY restarted by seamless.sh) keeps it.
 lock() {
-    n=0
-    while ! mkdir "${LOCK}" 2>/dev/null; do
-        p=$(cat "${LOCK}/pid" 2>/dev/null)
-        if [ -n "${p}" ] && ! kill -0 "${p}" 2>/dev/null; then rm -rf "${LOCK}"; continue; fi
-        n=$((n + 1)); [ "${n}" -gt 60 ] && { log "another run holds ${LOCK}: giving up"; return 1; }
-        sleep 1
-    done
-    echo $$ > "${LOCK}/pid"
+    if [ -L "${LOCK}" ]; then log "${LOCK} is a symlink: not running"; return 1; fi
+    exec 9>>"${LOCK}" || return 1
+    flock -w 120 9 || { log "another run holds ${LOCK}: giving up"; exec 9>&-; return 1; }
 }
-unlock() { rm -rf "${LOCK}"; }
+unlock() { exec 9>&-; }
+
+# Delete the root boot-up task made by hand for a version before 1.0-6, only if its command is exactly the documented one (any
+# change and it is left alone, and logged). Through DSM's own WebAPI, run by root here as Task Scheduler itself does.
+remove_legacy_tasks() {
+    [ -x "${SYNOWEBAPI}" ] || return 0
+    command -v "${JQ}" >/dev/null 2>&1 || { log "jq is missing: did not look for a task made by hand before 1.0-6"; return 0; }
+    tmpl=$(mktemp) || return 0
+    "${SYNOWEBAPI}" --exec api=SYNO.Core.EventScheduler method=list version=1 2>/dev/null 9>&- > "${tmpl}" || { rm -f "${tmpl}"; return 0; }
+    "${JQ}" -r --arg cmd "${LEGACY_COMMAND}" '.data[]? | select(.operation_type == "script" and .event == "bootup")
+        | select((.operation // "") | test("seamless\\.sh install"))
+        | (if ((.operation | gsub("^[[:space:]]+|[[:space:]]+$"; "")) == $cmd) and (.owner["0"] == "root") then "delete" else "keep" end) + " " + (.task_name | tojson)' \
+        "${tmpl}" 2>/dev/null 9>&- | while read -r what name; do
+        if [ "${what}" = delete ]; then
+            if "${SYNOWEBAPI}" --exec api=SYNO.Core.EventScheduler method=delete version=1 task_name="${name}" 2>/dev/null 9>&- | grep -q '"success" *: *true'; then
+                log "deleted the task ${name} made by hand for a version before 1.0-6 (this package's tasks replace it)"
+            else
+                log "could not delete the task ${name} made by hand for a version before 1.0-6: delete it in Task Scheduler"
+            fi
+        else
+            log "kept the task ${name}: it looks like the one made by hand before 1.0-6 but its command was changed; delete it in Task Scheduler if it is"
+        fi
+    done
+    rm -f "${tmpl}"
+}
 
 do_start() {
     want="$1"
@@ -97,6 +124,7 @@ do_start() {
     done
     [ -f "${PKG}/INFO" ] || { log "start: the package is not installed, nothing done"; return 0; }
     lock || return 1
+    remove_legacy_tasks
     if [ "$(installed_version)" != "$(package_version)" ] || ! copies_ok; then
         # the installer may still be writing the files: retry until the copies match INFO
         n=0
@@ -104,11 +132,13 @@ do_start() {
             n=$((n + 1)); [ "${n}" -gt 24 ] && { log "start: the files never matched INFO, nothing changed"; unlock; return 1; }
             sleep "${SLEEP}"
         done
+        # a new version may sign in where the last one could not: let seamless.sh restart WeTTY once more
+        rm -f "${ROOT_DIR}/wetty-target-seen"
         log "start: copied version $(installed_version) to ${ROOT_DIR}"
     fi
     # let the installer finish before seamless.sh restarts WeTTY and starts this package
     [ "${waited}" = 1 ] && sleep "${SLEEP}"
-    sh "${ROOT_DIR}/seamless.sh" start >> "${LOG}" 2>&1; rc=$?
+    sh "${ROOT_DIR}/seamless.sh" start >> "${LOG}" 2>&1 9>&-; rc=$?
     log "start: seamless.sh start exited ${rc}"
     unlock
     return "${rc}"
@@ -117,10 +147,11 @@ do_start() {
 do_stop() {
     # at a NAS shutdown (systemd is stopping), leave everything as it is
     case "$(systemctl is-system-running 2>/dev/null)" in stopping) return 0 ;; esac
-    copies_ok || { log "stop: no root-owned copy, nothing to undo"; return 0; }
     lock || return 1
+    remove_legacy_tasks
+    copies_ok || { log "stop: no root-owned copy, nothing to undo"; unlock; return 0; }
     # the package is going away: seamless.sh must not start it again after it restarts WeTTY
-    SEAMLESS_NO_SELF=1 sh "${ROOT_DIR}/seamless.sh" stop >> "${LOG}" 2>&1; rc=$?
+    SEAMLESS_NO_SELF=1 sh "${ROOT_DIR}/seamless.sh" stop >> "${LOG}" 2>&1 9>&-; rc=$?
     log "stop: seamless.sh stop exited ${rc}"
     unlock
     return "${rc}"

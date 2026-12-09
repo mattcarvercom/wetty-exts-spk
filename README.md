@@ -27,7 +27,7 @@ The tasks are made with SynoCommunity's spksrc framework ([#7899](https://github
 
 Prefer to do it by hand, or installed the OpenSSH package after this one? The documentation has [the commands and manual steps](recipe/docs/packages/wetty-exts.md#manual-setup-and-commands) and [what to run after installing OpenSSH](recipe/docs/packages/wetty-exts.md#installing-the-openssh-package-later).
 
-**Upgrading from 1.0-5 or earlier:** the task you created by hand (*WeTTY Extensions*) is no longer needed; delete it in Task Scheduler. Leaving it does no harm.
+**Upgrading from 1.0-5 or earlier:** the boot-up task you created by hand is deleted automatically if its command is unchanged. If you changed it, the log says so; delete it in Task Scheduler.
 
 ## How it stays safe
 

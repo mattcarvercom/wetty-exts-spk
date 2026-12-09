@@ -3,7 +3,7 @@
     "step_title": "Prima della disinstallazione",
     "items": [
       {
-        "desc": "Se avevi creato a mano un'attività <i>WeTTY Extensions</i> per una versione precedente alla 1.0-6, eliminala in <b>Pannello di controllo &gt; Pianificazione attività</b>. Le attività create da questo pacchetto vengono eliminate per te: la pagina successiva esegue l'attività di arresto, che rimuove la riga dal file di accesso SSH di DSM, elimina le copie e rimuove ciò che <i>sshd-local-password.sh</i> ha aggiunto alla configurazione di sshd, se l'hai usato. WeTTY torna poi da solo a chiedere la password."
+        "desc": "Le attività create da questo pacchetto, e un'attività <i>WeTTY Extensions</i> creata a mano per una versione precedente alla 1.0-6 con il comando non modificato, vengono eliminate per te: la pagina successiva esegue l'attività di arresto, che rimuove la riga dal file di accesso SSH di DSM, elimina le copie e rimuove ciò che <i>sshd-local-password.sh</i> ha aggiunto alla configurazione di sshd, se l'hai usato. WeTTY torna poi da solo a chiedere la password."
       }
     ]
   }

@@ -163,13 +163,27 @@ start_self() {
     "${SYNOPKG}" start wetty-exts >/dev/null 2>&1
 }
 
+# What WeTTY chose the last time this script restarted it to turn the sign-in on (root-owned). When WeTTY still chooses the same
+# without "seamless", it cannot sign in without a password to that sshd (the OpenSSH package's sshd built without PAM), and
+# restarting it again would change nothing: so it is restarted once, not at every run of the task.
+SEEN_FILE="${ROOT_DIR}/wetty-target-seen"
 sync_wetty() {
     wetty_running || return 0
-    case "$(cat "${WETTY_TARGET_FILE}" 2>/dev/null)" in *seamless*) cur=on ;; *) cur=off ;; esac
+    target=$(cat "${WETTY_TARGET_FILE}" 2>/dev/null)
+    case "${target}" in *seamless*) cur=on ;; *) cur=off ;; esac
     [ "${cur}" = "$1" ] && return 0
+    if [ "$1" = on ] && [ -n "${target}" ] && [ "${target}" = "$(cat "${SEEN_FILE}" 2>/dev/null)" ]; then
+        echo "WeTTY signs in to an sshd that cannot take the DSM session (${target}): not restarting it again"
+        return 0
+    fi
     "${SYNOPKG}" stop wetty >/dev/null 2>&1
     "${SYNOPKG}" start wetty >/dev/null 2>&1
     n=0; while ! wetty_running && [ "${n}" -lt 20 ]; do n=$((n + 1)); sleep 1; done
+    [ "$1" = on ] || return 0
+    case "$(cat "${WETTY_TARGET_FILE}" 2>/dev/null)" in
+    *seamless*) rm -f "${SEEN_FILE}" ;;
+    ?*) cat "${WETTY_TARGET_FILE}" > "${SEEN_FILE}.new" 2>/dev/null && mv -f "${SEEN_FILE}.new" "${SEEN_FILE}" ;;
+    esac
 }
 
 case "$1" in
@@ -202,7 +216,7 @@ stop)
     [ -f "${ROOT_DIR}/sshd-local-password.sh" ] && sh "${ROOT_DIR}/sshd-local-password.sh" off >/dev/null 2>&1
     rm -f "${ROOT_DIR}/sshd-local-password.sh"
     # last: this script may be the copy being deleted (it is already read into memory, so that is fine)
-    rm -f "${ROOT_DIR}/pam_dsm_session.so" "${ROOT_DIR}/seamless.sh" "${ROOT_DIR}/VERSION" "${ROOT_DIR}/VERSION.new"
+    rm -f "${ROOT_DIR}/pam_dsm_session.so" "${ROOT_DIR}/seamless.sh" "${ROOT_DIR}/VERSION" "${ROOT_DIR}/VERSION.new" "${SEEN_FILE}" "${SEEN_FILE}.new"
     rmdir "${ROOT_DIR}" 2>/dev/null
     ;;
 status)

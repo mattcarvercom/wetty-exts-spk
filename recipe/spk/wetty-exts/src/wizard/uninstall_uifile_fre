@@ -3,7 +3,7 @@
     "step_title": "Avant la désinstallation",
     "items": [
       {
-        "desc": "Si vous aviez créé à la main une tâche <i>WeTTY Extensions</i> pour une version antérieure à 1.0-6, supprimez-la dans <b>Panneau de configuration &gt; Planificateur de tâches</b>. Les tâches créées par ce paquet sont supprimées pour vous : la page suivante exécute la tâche d'arrêt, qui retire la ligne du fichier de connexion SSH de DSM, supprime les copies et retire ce que <i>sshd-local-password.sh</i> a ajouté à la configuration de sshd, si vous l'avez utilisé. WeTTY redemande ensuite seul le mot de passe."
+        "desc": "Les tâches créées par ce paquet, et une tâche <i>WeTTY Extensions</i> créée à la main pour une version antérieure à 1.0-6 dont la commande n'a pas été modifiée, sont supprimées pour vous : la page suivante exécute la tâche d'arrêt, qui retire la ligne du fichier de connexion SSH de DSM, supprime les copies et retire ce que <i>sshd-local-password.sh</i> a ajouté à la configuration de sshd, si vous l'avez utilisé. WeTTY redemande ensuite seul le mot de passe."
       }
     ]
   }

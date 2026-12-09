@@ -33,13 +33,32 @@ stop) rm -f "$d/state/$2"; [ "$2" = wetty ] && rm -f "$d/state/wetty-exts" ;;
 esac
 SH
     printf '#!/bin/sh\ncat "%s/sysstate" 2>/dev/null || echo running\n' "$r" > "$r/bin/systemctl"
-    chmod +x "$r/synopkg" "$r/bin/systemctl"; : > "$r/calls"; : > "$r/state/wetty"
+    cat > "$r/synowebapi" <<'SH'
+#!/bin/sh
+# fake synowebapi: SYNO.Core.EventScheduler list / delete over tasks.json; logs deletes
+d=$(dirname "$0"); api=""; method=""; name=""
+for a in "$@"; do case "$a" in api=*) api=${a#api=} ;; method=*) method=${a#method=} ;; task_name=*) name=${a#task_name=} ;; esac; done
+echo "[Line 295] Exec WebAPI: api=$api method=$method" >&2
+[ "$api" = SYNO.Core.EventScheduler ] || exit 1
+case "$method" in
+list) jq '{data: ., success: true}' "$d/tasks.json" ;;
+delete) n=$(printf '%s' "$name" | jq -r .); echo "delete $n" >> "$d/webapi"
+        jq --arg n "$n" 'map(select(.task_name != $n))' "$d/tasks.json" > "$d/tasks.new" && mv "$d/tasks.new" "$d/tasks.json"
+        echo '{ "success" : true }' ;;
+esac
+SH
+    echo '[]' > "$r/tasks.json"; : > "$r/webapi"
+    chmod +x "$r/synopkg" "$r/bin/systemctl" "$r/synowebapi"; : > "$r/calls"; : > "$r/state/wetty"
 }
 task() { # runs the task text the way the framework builds its command: "set -- <args>" ahead of the script, through /bin/sh
     { printf 'set --'; for a in "$@"; do printf " '%s'" "$a"; done; echo; cat "$TASK"; } > "$r/cmd"
     PATH="$r/bin:$PATH" TMPDIR="$r/tmp" WETTY_SEAMLESS_TEST=1 WETTY_EXTS_TASK_FOREGROUND=1 WETTY_EXTS_TASK_SLEEP=0.05 \
     WETTY_EXTS_TASK_WAIT="${WAIT:-40}" WETTY_EXTS_TASK_LOG="$r/log" WETTY_EXTS_TASK_LOCK="$r/lock" \
-    SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$r/cmd"; }
+    SYNOWEBAPI="$r/synowebapi" SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$r/cmd"; }
+legacy_task() { # $1 = name, $2 = command, $3 = owner: a task in the fake Task Scheduler
+    jq --arg n "$1" --arg c "$2" --arg o "${3:-root}" '. + [{task_name: $n, event: "bootup", operation_type: "script", owner: {"0": $o}, operation: $c}]' "$r/tasks.json" > "$r/tasks.new" && mv "$r/tasks.new" "$r/tasks.json"; }
+LEGACY='[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start'
+tasks() { jq -r '.[].task_name' "$r/tasks.json" | sort | tr '\n' ','; }
 ours() { grep -c pam_dsm_session "$r/pam_sshd"; }
 
 # ---- the text itself ------------------------------------------------------------------------------------------------------
@@ -53,7 +72,7 @@ mkroot; mkpkg 1.0-6; task start 1.0-6; rc=$?
 cmp -s "$rd/seamless.sh" "$SRC/seamless.sh" && [ "$(cat "$rd/VERSION")" = 1.0-6 ] && ok "boot: root copies made, VERSION from INFO" || bad "boot: copies"
 grep -q "$rd/pam_dsm_session.so" "$r/pam_sshd" && ok "boot: the PAM line names the root-owned module" || bad "boot: line"
 [ -f "$r/state/wetty-exts" ] && ok "boot: the package is started again after WeTTY restarted" || bad "boot: package left stopped"
-[ ! -e "$r/lock" ] && ok "boot: the lock is released" || bad "boot: lock left"
+flock -n "$r/lock" true && ok "boot: the lock is released" || bad "boot: lock still held"
 echo "22 dsm seamless" > "$r/pkg/var/ssh-target"   # what WeTTY writes once it signs in without a password
 cp "$r/pam_sshd" "$r/before"; : > "$r/calls"; task start 1.0-6
 cmp -s "$r/before" "$r/pam_sshd" && ! grep -q '^stop wetty' "$r/calls" && ok "boot again: nothing changes, WeTTY not restarted" || bad "boot again: changed"
@@ -95,13 +114,43 @@ grep -q '^start wetty$' "$r/calls" && ok "stop: WeTTY is restarted so it asks fo
 task stop; [ $? -eq 0 ] && ok "stop with nothing set up: does nothing" || bad "stop twice failed"
 
 # ---- the lock --------------------------------------------------------------------------------------------------------------
-mkroot; mkpkg 1.0-6; mkdir "$r/lock"; echo 999999 > "$r/lock/pid"; task start 1.0-6
-[ "$(ours)" = 1 ] && ok "a lock left by a run that died is taken over" || bad "stale lock blocked the run"
+mkroot; mkpkg 1.0-6; : > "$r/lock"; task start 1.0-6
+[ "$(ours)" = 1 ] && ok "a lock file left by an earlier run does not block (flock, released by the kernel)" || bad "leftover lock file blocked the run"
+mkroot; mkpkg 1.0-6; ( flock 9; sleep 1 ) 9>>"$r/lock" & sleep 0.2; s=$(date +%s.%N); task start 1.0-6; wait
+[ "$(ours)" = 1 ] && [ "$(echo "$(date +%s.%N) - $s >= 0.7" | bc)" = 1 ] && ok "a second run waits for the one holding the lock" || bad "did not wait for the lock"
+mkroot; mkpkg 1.0-6; ln -s "$r/elsewhere-lock" "$r/lock"; task start 1.0-6 2>/dev/null
+[ ! -e "$r/elsewhere-lock" ] && [ "$(ours)" = 0 ] && ok "a symlink in place of the lock file is not followed" || bad "followed a symlinked lock"
+
+# ---- the task made by hand before 1.0-6 ----------------------------------------------------------------------------------
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; legacy_task "Pushover boot notice" /usr/local/bin/notify; task start 1.0-6
+[ "$(tasks)" = "Pushover boot notice," ] && grep -q 'deleted the task "WeTTY Extensions"' "$r/log" && ok "start: the hand-made task with the documented command is deleted, other tasks left alone" || bad "legacy: tasks now $(tasks)"
+mkroot; mkpkg 1.0-6; legacy_task "My WeTTY task" "$(printf '  %s\n' "$LEGACY")"; task start 1.0-6
+[ "$(tasks)" = "" ] && ok "start: the same command with surrounding spaces or a trailing newline, under any name, is deleted too" || bad "legacy whitespace: tasks now $(tasks)"
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY; echo extra"; task start 1.0-6
+[ "$(tasks)" = "WeTTY Extensions," ] && grep -q 'kept the task "WeTTY Extensions"' "$r/log" && ok "start: a hand-made task whose command was changed is kept, and logged" || bad "changed legacy deleted"
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY" admin; task start 1.0-6
+[ "$(tasks)" = "WeTTY Extensions," ] && ok "start: a task with that command run by another user than root is kept" || bad "non-root legacy deleted"
+mkroot; mkpkg 1.0-6; task start 1.0-6 >/dev/null; legacy_task "WeTTY Extensions" "$LEGACY"; task stop
+[ "$(tasks)" = "" ] && [ "$(ours)" = 0 ] && ok "stop (uninstall): deletes the hand-made task too, so it cannot run the package's script as root later" || bad "stop kept legacy: $(tasks)"
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; echo stopping > "$r/sysstate"; task stop
+[ "$(tasks)" = "WeTTY Extensions," ] && ok "stop at a NAS shutdown: does not touch Task Scheduler either" || bad "shutdown touched tasks"
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; rm "$r/synowebapi"; task start 1.0-6
+[ "$(ours)" = 1 ] && ok "without synowebapi: the setup still runs" || bad "no synowebapi broke start"
+
+# ---- WeTTY on an sshd that cannot take the session: restarted once, not at every run ------------------------------------------
+mkroot; mkpkg 1.0-6; echo "22022 openssh" > "$r/pkg/var/ssh-target"; task start 1.0-6
+n1=$(grep -c '^stop wetty$' "$r/calls"); : > "$r/calls"; task start 1.0-6; n2=$(grep -c '^stop wetty$' "$r/calls")
+[ "$n1" = 1 ] && [ "$n2" = 0 ] && grep -q "not restarting it again" "$r/log" && ok "WeTTY still without the sign-in after a restart (OpenSSH sshd without PAM): not restarted again" || bad "restart loop: first $n1 then $n2"
+echo "22022 openssh seamless" > "$r/pkg/var/ssh-target"; task start 1.0-6; echo "22 dsm" > "$r/pkg/var/ssh-target"; : > "$r/calls"; task start 1.0-6
+[ "$(grep -c '^stop wetty$' "$r/calls")" = 1 ] && ok "a different target than the one remembered: restarted again" || bad "did not restart on a new target"
+mkroot; mkpkg 1.0-5; echo "22022 openssh" > "$r/pkg/var/ssh-target"; task start 1.0-5; mkpkg 1.0-6; : > "$r/calls"; task start 1.0-6
+[ "$(grep -c '^stop wetty$' "$r/calls")" = 1 ] && ok "after an upgrade: restarted once more (the new version may sign in there)" || bad "no restart after upgrade"
+task stop; [ ! -e "$rd/wetty-target-seen" ] && ok "stop: the remembered target goes with the copies" || bad "stop left wetty-target-seen"
 
 # ---- detached: returns at once ----------------------------------------------------------------------------------------------
 mkroot; { echo "set -- start 1.0-6"; cat "$TASK"; } > "$r/cmd"
 s=$(date +%s); PATH="$r/bin:$PATH" WETTY_SEAMLESS_TEST=1 WETTY_EXTS_TASK_SLEEP=0.2 WETTY_EXTS_TASK_WAIT=10 WETTY_EXTS_TASK_LOG="$r/log" \
-  WETTY_EXTS_TASK_LOCK="$r/lock" SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$r/cmd"
+  WETTY_EXTS_TASK_LOCK="$r/lock" SYNOWEBAPI="$r/synowebapi" SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$r/cmd"
 [ $(( $(date +%s) - s )) -le 1 ] && ok "start detaches: the wizard and Task Scheduler do not wait" || bad "start did not detach"
 sleep 2.5
 
