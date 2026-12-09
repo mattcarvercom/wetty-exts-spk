@@ -1,9 +1,9 @@
 [
   {
-    "step_title": "Antes de desinstalar",
+    "step_title": "Inicio de sesión sin contraseña",
     "items": [
       {
-        "desc": "Las tareas que creó este paquete, y una tarea <i>WeTTY Extensions</i> creada a mano para una versión anterior a la 1.0-6 cuyo comando no se modificó, se eliminan por usted: la página siguiente ejecuta la tarea de apagado, que quita la línea del archivo de inicio de sesión SSH de DSM, elimina las copias y quita lo que <i>sshd-local-password.sh</i> añadió a la configuración de sshd, si lo usó. Después WeTTY vuelve a pedir la contraseña por sí solo."
+        "desc": "La desinstalación quita el inicio de sesión sin contraseña: la línea del archivo de inicio de sesión SSH de DSM, las copias en /usr/local/lib/wetty-exts y, si lo usó, el bloque que <i>sshd-local-password.sh</i> añadió a la configuración de sshd. Después WeTTY vuelve a pedir su contraseña."
       }
     ]
   }

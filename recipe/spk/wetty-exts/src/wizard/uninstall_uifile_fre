@@ -1,9 +1,9 @@
 [
   {
-    "step_title": "Avant la désinstallation",
+    "step_title": "Connexion sans mot de passe",
     "items": [
       {
-        "desc": "Les tâches créées par ce paquet, et une tâche <i>WeTTY Extensions</i> créée à la main pour une version antérieure à 1.0-6 dont la commande n'a pas été modifiée, sont supprimées pour vous : la page suivante exécute la tâche d'arrêt, qui retire la ligne du fichier de connexion SSH de DSM, supprime les copies et retire ce que <i>sshd-local-password.sh</i> a ajouté à la configuration de sshd, si vous l'avez utilisé. WeTTY redemande ensuite seul le mot de passe."
+        "desc": "La désinstallation retire la connexion sans mot de passe : la ligne du fichier de connexion SSH de DSM, les copies dans /usr/local/lib/wetty-exts et, si vous l'avez utilisé, le bloc ajouté par <i>sshd-local-password.sh</i> à la configuration de sshd. WeTTY redemande ensuite votre mot de passe."
       }
     ]
   }

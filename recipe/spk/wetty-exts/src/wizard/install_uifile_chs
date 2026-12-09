@@ -6,7 +6,7 @@
         "desc": "WeTTY 窗口可以使用您已有的 DSM 登录直接打开 shell，无需再次输入密码。DSM 不允许套件自行更改 DSM 的 SSH 登录，因此需要两个以 root 运行的任务计划任务，由本向导的最后一页创建。如果不创建，则一切照旧：WeTTY 会继续询问您的密码。"
       },
       {
-        "desc": "开机任务在检查模块后将其复制到 root 所有的文件夹 /usr/local/lib/wetty-exts，并在 DSM 的 /etc/pam.d/sshd 中添加一行。WeTTY 会重启一次（已打开的 WeTTY 窗口会关闭）。密码和密钥不受影响，DSM 会话只接受来自本 NAS 自身的连接。DSM 会要求输入一次您的 DSM 密码，以创建以 root 运行的任务；WeTTY 永远看不到它。为旧版本手动创建的 <i>WeTTY Extensions</i> 任务如果命令未被修改，会被自动删除；如果已修改，请在 <b>控制面板 &gt; 任务计划</b> 中自行删除。"
+        "desc": "设置登录时 WeTTY 会重启一次（已打开的 WeTTY 窗口会关闭）。密码和密钥不受影响，DSM 会话只接受来自本 NAS 自身的连接。为旧版本手动创建的 <i>WeTTY Extensions</i> 任务如果命令未被修改，会被自动删除；如果已修改，请在 <b>控制面板 &gt; 任务计划</b> 中自行删除。"
       },
       {
         "desc": "仅当您在 sshd 中关闭了密码登录时：登录需要 sshd 向本 NAS 自身提供密码提示。请以 root 身份运行一次 <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>。它仅允许来自本 NAS 的连接（DSM 的 sshd 和 OpenSSH 套件的 sshd）使用密码验证，绝不允许来自网络的连接；<code>off</code> 可撤销。文档说明了具体的更改内容。"

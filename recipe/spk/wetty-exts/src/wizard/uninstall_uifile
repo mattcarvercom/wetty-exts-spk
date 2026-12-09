@@ -1,9 +1,9 @@
 [
   {
-    "step_title": "Before you uninstall",
+    "step_title": "Password-less sign-in",
     "items": [
       {
-        "desc": "The tasks this package created, and a <i>WeTTY Extensions</i> task created by hand for a version before 1.0-6 whose command was not changed, are deleted for you: the next page runs the shutdown task, which removes the line from DSM's SSH sign-in file, deletes the copies and removes what <i>sshd-local-password.sh</i> added to the sshd configuration, if you used it. WeTTY then asks for the password again by itself."
+        "desc": "Uninstalling removes the password-less sign-in: the line in DSM's SSH sign-in file, the copies in /usr/local/lib/wetty-exts and, if you used it, the block <i>sshd-local-password.sh</i> added to the sshd configuration. WeTTY then asks for your password again."
       }
     ]
   }

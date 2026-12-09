@@ -1,9 +1,9 @@
 [
   {
-    "step_title": "Vor der Deinstallation",
+    "step_title": "Anmeldung ohne Passwort",
     "items": [
       {
-        "desc": "Die Aufgaben, die dieses Paket erstellt hat, und eine für eine Version vor 1.0-6 von Hand erstellte Aufgabe <i>WeTTY Extensions</i> mit unverändertem Befehl werden für Sie gelöscht: Die nächste Seite führt die Herunterfahren-Aufgabe aus, die die Zeile aus der SSH-Anmeldedatei von DSM entfernt, die Kopien löscht und entfernt, was <i>sshd-local-password.sh</i> der sshd-Konfiguration hinzugefügt hat, falls Sie es benutzt haben. WeTTY fragt danach von selbst wieder nach dem Passwort."
+        "desc": "Die Deinstallation entfernt die Anmeldung ohne Passwort: die Zeile in der SSH-Anmeldedatei von DSM, die Kopien in /usr/local/lib/wetty-exts und, falls Sie es benutzt haben, den Block, den <i>sshd-local-password.sh</i> der sshd-Konfiguration hinzugefügt hat. WeTTY fragt danach wieder nach Ihrem Passwort."
       }
     ]
   }

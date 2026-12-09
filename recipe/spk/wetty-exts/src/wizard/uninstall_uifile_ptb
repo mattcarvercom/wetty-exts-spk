@@ -1,9 +1,9 @@
 [
   {
-    "step_title": "Antes de desinstalar",
+    "step_title": "Login sem senha",
     "items": [
       {
-        "desc": "As tarefas criadas por este pacote, e uma tarefa <i>WeTTY Extensions</i> criada à mão para uma versão anterior à 1.0-6 cujo comando não foi alterado, são excluídas para você: a próxima página executa a tarefa de desligamento, que remove a linha do arquivo de login SSH do DSM, exclui as cópias e remove o que o <i>sshd-local-password.sh</i> adicionou à configuração do sshd, se você o usou. Depois o WeTTY volta a pedir a senha sozinho."
+        "desc": "A desinstalação remove o login sem senha: a linha do arquivo de login SSH do DSM, as cópias em /usr/local/lib/wetty-exts e, se você o usou, o bloco que o <i>sshd-local-password.sh</i> adicionou à configuração do sshd. Depois o WeTTY volta a pedir sua senha."
       }
     ]
   }
