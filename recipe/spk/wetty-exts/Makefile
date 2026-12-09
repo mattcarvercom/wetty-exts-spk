@@ -39,8 +39,8 @@ STARTABLE = no
 # after "set -- <arguments>". start waits for this version's INFO, because the wizard runs it before the package is in place.
 SCHEDULED_TASK_BOOTUP = src/wetty-exts-task.sh start $(SPK_VERS)-$(SPK_REV)
 SCHEDULED_TASK_SHUTDOWN = src/wetty-exts-task.sh stop
-SCHEDULED_TASK_DESC = The boot-up task copies the PAM module, after checking it, to the root-owned folder /usr/local/lib/wetty-exts and adds one line to DSM’s /etc/pam.d/sshd. The shutdown task undoes that when the package is uninstalled, and changes nothing at a normal shutdown
-SCHEDULED_TASK_DESC_FRE = La tâche de démarrage copie le module PAM, après vérification, dans le dossier /usr/local/lib/wetty-exts appartenant à root et ajoute une ligne à /etc/pam.d/sshd de DSM. La tâche d’arrêt l’annule quand le paquet est désinstallé, et ne change rien à un arrêt normal
+SCHEDULED_TASK_DESC = The boot-up task adds one line to DSM’s /etc/pam.d/sshd, and the shutdown task removes it when the package is uninstalled
+SCHEDULED_TASK_DESC_FRE = La tâche de démarrage ajoute une ligne à /etc/pam.d/sshd de DSM, et la tâche d’arrêt la retire quand le paquet est désinstallé
 
 WIZARDS_DIR = src/wizard/
 
