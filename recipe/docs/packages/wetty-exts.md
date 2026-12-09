@@ -48,7 +48,7 @@ Scheduler, so nothing in the package folder is run by root.
 **Without the wizard.** Untick its box (or if DSM refuses), and the next page shows each task's name, event and a one-line
 command to paste into **Control Panel > Task Scheduler > Create > Triggered Task > User-defined script**, user **root**. That
 command checks the SHA-256 of the root-owned copy of the script in `/var/packages/wetty-exts/scripts/` before it runs it. Save,
-then **Run** the boot-up task.
+then **Run** the boot-up task. The same steps, and commands to run over SSH, are in *Manual setup and commands* below.
 
 **Upgrading from 1.0-5 or earlier:** the *WeTTY Extensions* task you created by hand is no longer needed; delete it. Leaving it
 does no harm (both runs do the same thing, one at a time), but it is not removed when you uninstall.
@@ -149,6 +149,71 @@ If the setup was not undone (a task made by hand before 1.0-6 that was left, or 
 and every login works as before; the module copy stays in `/usr/local/lib/wetty-exts`). To remove it, delete the line containing
 `pam_dsm_session.so` from `/etc/pam.d/sshd` and the folder `/usr/local/lib/wetty-exts`, as root.
 
+
+## Manual setup and commands
+
+Everything the wizard's tasks do can also be done by hand, at any time: when the wizard's step was skipped, when you prefer
+your own tasks, or after a change on the NAS such as installing the OpenSSH package later (next section). The two scripts are
+in `/var/packages/wetty-exts/scripts/`, which DSM installs owned by root, so root runs nothing the package user can change.
+
+### Commands (as root)
+
+SSH in to the NAS, then `sudo -i`:
+
+| Command | What it does |
+|---|---|
+| `sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start` | Sets the sign-in up, or applies it again: checks and copies the files, puts the PAM line in place, restarts WeTTY when it needs to and starts WeTTY Extensions again. It goes on in the background; its result is in `/var/log/packages/wetty-exts.log`. |
+| `sh /var/packages/wetty-exts/scripts/scheduled_task_shutdown stop` | Undoes it: removes the PAM line, the copies and the block of `sshd-local-password.sh`, and restarts WeTTY so it asks for the password again. The boot-up task puts it all back at the next boot unless you disable that task. |
+| `/usr/local/lib/wetty-exts/seamless.sh status` | Prints *in place* or *not in place*. |
+| `/usr/local/lib/wetty-exts/sshd-local-password.sh on` (`off`, `status`; `dsm` or `openssh` to pick one sshd) | Allows password authentication from the NAS itself only, see *If password login is switched off in sshd*. |
+| `cat /var/packages/wetty/var/ssh-target` | Which sshd WeTTY signs in to and how: for example `22 dsm seamless`, or `22022 openssh` with the OpenSSH package. |
+
+### Creating the tasks by hand
+
+1. Open **Control Panel > Task Scheduler > Create > Triggered Task > User-defined script**.
+2. **General** tab: name it `wetty-exts-bootup`, user **root**, event **Boot-up**.
+3. **Task Settings** tab, *Run command* (one line):
+
+    ```
+    /bin/sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
+    ```
+
+4. Save (DSM asks for your DSM password, as for any root task), then select the task and click **Run**.
+5. Optional, so that uninstalling undoes the setup: a second task named `wetty-exts-shutdown`, user **root**, event
+   **Shutdown**, command `/bin/sh /var/packages/wetty-exts/scripts/scheduled_task_shutdown stop`. At a normal shutdown it changes
+   nothing.
+
+With these exact names the upgrade wizard updates the tasks and the uninstall wizard runs the shutdown one and deletes them, as
+for tasks the wizard made. The wizard's own tasks hold the script's text instead of its path, which is why their command is
+long; both run the same script.
+
+## Installing the OpenSSH package later
+
+WeTTY picks the sshd it signs in to when it starts, and WeTTY Extensions sets up the sign-in when its boot-up task runs. If you
+install the SynoCommunity OpenSSH package after WeTTY and WeTTY Extensions, neither notices by itself until the next boot. After
+installing it:
+
+1. Start the OpenSSH package once in Package Center, so it writes its `sshd_config`, and set it up as its documentation says.
+2. That sshd ships with password login off. As root, allow it from the NAS itself only:
+
+    ```
+    /usr/local/lib/wetty-exts/sshd-local-password.sh on openssh
+    ```
+
+3. If you switched DSM's own SSH service off, WeTTY now has to move to the OpenSSH package's sshd: in Package Center **Stop**,
+   then **Run** WeTTY (open WeTTY windows end). DSM stops WeTTY Extensions together with WeTTY.
+4. Run the boot-up script, which checks the setup and starts WeTTY Extensions again:
+
+    ```
+    sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
+    ```
+
+    (or select `wetty-exts-bootup` in Task Scheduler and click **Run**).
+5. Check: `cat /var/packages/wetty/var/ssh-target` names `openssh` when WeTTY uses that sshd.
+
+As long as DSM's SSH service stays on, WeTTY keeps using it and steps 3 to 5 change nothing. With the OpenSSH package's sshd
+the sign-in is password-less only once that package is built with PAM (see *The OpenSSH package* below); until then WeTTY asks
+for your password there.
 
 ## Troubleshooting
 

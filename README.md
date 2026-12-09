@@ -25,6 +25,8 @@ Works with DSM's own SSH service today. For the SynoCommunity OpenSSH package's 
 
 The tasks are made with SynoCommunity's spksrc framework ([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): each task's command is the script's own text, kept by Task Scheduler, so root never runs a file from the package folder. The password goes only to DSM. Untick the box and the next page shows how to create the tasks by hand. Upgrades update the tasks and apply the new version at once. Something went wrong? [The documentation](recipe/docs/packages/wetty-exts.md#if-the-setup-was-forgotten-mangled-or-missed) has the checks. Every failure is harmless: WeTTY just asks for the password.
 
+Prefer to do it by hand, or installed the OpenSSH package after this one? The documentation has [the commands and manual steps](recipe/docs/packages/wetty-exts.md#manual-setup-and-commands) and [what to run after installing OpenSSH](recipe/docs/packages/wetty-exts.md#installing-the-openssh-package-later).
+
 **Upgrading from 1.0-5 or earlier:** the task you created by hand (*WeTTY Extensions*) is no longer needed; delete it in Task Scheduler. Leaving it does no harm.
 
 ## How it stays safe
