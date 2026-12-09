@@ -3,13 +3,7 @@
     "step_title": "Open the terminal without a password",
     "items": [
       {
-        "desc": "The WeTTY window can open your shell without asking for your password again, using the DSM sign-in you already have. DSM does not allow a package to change DSM's SSH sign-in by itself, so this takes two Task Scheduler tasks run by root, which the last page of this wizard creates. If you do not create them, nothing changes: WeTTY keeps asking for your password."
-      },
-      {
-        "desc": "WeTTY restarts once when the sign-in is set up (open WeTTY windows end). Passwords and keys are not affected, and the DSM session is only accepted from this NAS itself. A <i>WeTTY Extensions</i> task created by hand for an earlier version is deleted automatically if its command was not changed; if it was, delete it yourself in <b>Control Panel &gt; Task Scheduler</b>."
-      },
-      {
-        "desc": "Only if you switched password login off in sshd: the sign-in needs sshd to offer a password prompt to this NAS itself. Run <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code> once as root. It allows password authentication only for connections from this NAS (DSM's sshd and the OpenSSH package's), never from the network; <code>off</code> undoes it. The documentation explains what it changes."
+        "desc": "The WeTTY window opens your shell with your DSM sign-in, without asking for your password again. The last page of this wizard sets it up; skip it and WeTTY keeps asking for your password. Details, and what to do if password login is off in sshd: <a target='_blank' href='https://github.com/mattcarvercom/wetty-exts-spk/blob/main/recipe/docs/packages/wetty-exts.md'>documentation</a>."
       }
     ]
   }

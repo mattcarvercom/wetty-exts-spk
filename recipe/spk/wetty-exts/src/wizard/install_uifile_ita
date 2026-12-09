@@ -3,13 +3,7 @@
     "step_title": "Aprire il terminale senza password",
     "items": [
       {
-        "desc": "La finestra WeTTY può aprire la tua shell senza chiedere di nuovo la password, usando l'accesso DSM che hai già. DSM non consente a un pacchetto di modificare da solo l'accesso SSH di DSM, quindi servono due attività di Pianificazione attività eseguite da root, che l'ultima pagina di questa procedura guidata crea. Se non le crei, non cambia nulla: WeTTY continua a chiedere la password."
-      },
-      {
-        "desc": "WeTTY si riavvia una volta quando l'accesso viene configurato (le finestre WeTTY aperte si chiudono). Password e chiavi non sono toccate, e la sessione DSM è accettata solo dal NAS stesso. Un'attività <i>WeTTY Extensions</i> creata a mano per una versione precedente viene eliminata automaticamente se il suo comando non è stato modificato; altrimenti eliminala tu in <b>Pannello di controllo &gt; Pianificazione attività</b>."
-      },
-      {
-        "desc": "Solo se hai disattivato l'accesso con password in sshd: l'accesso richiede che sshd offra una richiesta di password a questo stesso NAS. Esegui una volta come root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Consente l'autenticazione con password solo per le connessioni da questo NAS (sshd di DSM e quello del pacchetto OpenSSH), mai dalla rete; <code>off</code> annulla la modifica. La documentazione spiega cosa cambia."
+        "desc": "La finestra WeTTY apre la tua shell con l'accesso DSM, senza chiedere di nuovo la password. L'ultima pagina di questa procedura guidata lo configura; senza di essa WeTTY continua a chiedere la password. Dettagli, e cosa fare se l'accesso con password è disattivato in sshd: <a target='_blank' href='https://github.com/mattcarvercom/wetty-exts-spk/blob/main/recipe/docs/packages/wetty-exts.md'>documentazione</a>."
       }
     ]
   }

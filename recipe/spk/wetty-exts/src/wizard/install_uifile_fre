@@ -3,13 +3,7 @@
     "step_title": "Ouvrir le terminal sans mot de passe",
     "items": [
       {
-        "desc": "La fenêtre WeTTY peut ouvrir votre shell sans redemander le mot de passe, grâce à la session DSM déjà ouverte. DSM ne permet pas à un paquet de modifier lui-même la connexion SSH de DSM ; il faut donc deux tâches du Planificateur de tâches exécutées par root, que la dernière page de cet assistant crée. Si vous ne les créez pas, rien ne change : WeTTY continue de demander votre mot de passe."
-      },
-      {
-        "desc": "WeTTY redémarre une fois quand la connexion est configurée (les fenêtres WeTTY ouvertes se ferment). Les mots de passe et les clés ne sont pas affectés, et la session DSM n'est acceptée que depuis le NAS lui-même. Une tâche <i>WeTTY Extensions</i> créée à la main pour une version précédente est supprimée automatiquement si sa commande n'a pas été modifiée ; sinon, supprimez-la vous-même dans <b>Panneau de configuration &gt; Planificateur de tâches</b>."
-      },
-      {
-        "desc": "Seulement si vous avez désactivé la connexion par mot de passe dans sshd : la connexion a besoin que sshd propose une invite de mot de passe à ce NAS lui-même. Exécutez une fois en tant que root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Cela autorise l'authentification par mot de passe uniquement pour les connexions depuis ce NAS (le sshd de DSM et celui du paquet OpenSSH), jamais depuis le réseau ; <code>off</code> l'annule. La documentation explique ce qui est modifié."
+        "desc": "La fenêtre WeTTY ouvre votre shell avec votre session DSM, sans redemander le mot de passe. La dernière page de cet assistant le configure ; sans elle, WeTTY continue de demander votre mot de passe. Détails, et que faire si la connexion par mot de passe est désactivée dans sshd : <a target='_blank' href='https://github.com/mattcarvercom/wetty-exts-spk/blob/main/recipe/docs/packages/wetty-exts.md'>documentation</a>."
       }
     ]
   }

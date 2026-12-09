@@ -3,13 +3,7 @@
     "step_title": "Terminal ohne Passwort öffnen",
     "items": [
       {
-        "desc": "Das WeTTY-Fenster kann Ihre Shell öffnen, ohne erneut nach dem Passwort zu fragen, mit der DSM-Anmeldung, die Sie bereits haben. DSM erlaubt einem Paket nicht, die SSH-Anmeldung von DSM selbst zu ändern, daher braucht es zwei Aufgaben im Aufgabenplaner, die als root laufen und die die letzte Seite dieses Assistenten erstellt. Wenn Sie sie nicht erstellen, ändert sich nichts: WeTTY fragt weiter nach Ihrem Passwort."
-      },
-      {
-        "desc": "WeTTY startet einmal neu, wenn die Anmeldung eingerichtet wird (offene WeTTY-Fenster werden geschlossen). Passwörter und Schlüssel sind nicht betroffen, und die DSM-Sitzung wird nur vom NAS selbst angenommen. Eine für eine frühere Version von Hand erstellte Aufgabe <i>WeTTY Extensions</i> wird automatisch gelöscht, wenn ihr Befehl nicht geändert wurde; andernfalls löschen Sie sie selbst unter <b>Systemsteuerung &gt; Aufgabenplaner</b>."
-      },
-      {
-        "desc": "Nur wenn Sie die Passwortanmeldung in sshd ausgeschaltet haben: Die Anmeldung braucht eine Passwortabfrage von sshd für dieses NAS selbst. Führen Sie einmal als root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code> aus. Das erlaubt die Passwortauthentifizierung nur für Verbindungen von diesem NAS (sshd von DSM und vom OpenSSH-Paket), nie aus dem Netzwerk; <code>off</code> macht es rückgängig. Die Dokumentation erklärt, was geändert wird."
+        "desc": "Das WeTTY-Fenster öffnet Ihre Shell mit Ihrer DSM-Anmeldung, ohne erneut nach dem Passwort zu fragen. Die letzte Seite dieses Assistenten richtet das ein; ohne sie fragt WeTTY weiter nach Ihrem Passwort. Details, und was zu tun ist, wenn die Passwort-Anmeldung in sshd aus ist: <a target='_blank' href='https://github.com/mattcarvercom/wetty-exts-spk/blob/main/recipe/docs/packages/wetty-exts.md'>Dokumentation</a>."
       }
     ]
   }
