@@ -53,7 +53,7 @@ SH
 task() { # runs the task text the way the framework builds its command: "set -- <args>" ahead of the script, through /bin/sh
     { printf 'set --'; for a in "$@"; do printf " '%s'" "$a"; done; echo; cat "$TASK"; } > "$r/cmd"
     PATH="$r/bin:$PATH" TMPDIR="$r/tmp" WETTY_SEAMLESS_TEST=1 WETTY_EXTS_TASK_FOREGROUND=1 WETTY_EXTS_TASK_SLEEP=0.05 \
-    WETTY_EXTS_TASK_WAIT="${WAIT:-40}" WETTY_EXTS_TASK_LOG="$r/log" WETTY_EXTS_TASK_LOCK="$r/lock" \
+    WETTY_EXTS_TASK_WAIT="${WAIT:-40}" WETTY_EXTS_TASK_STOP_WAIT="${STOPWAIT:-40}" WETTY_EXTS_TASK_WETTY_WAIT="${WETTYWAIT:-40}" WETTY_EXTS_TASK_LOG="$r/log" WETTY_EXTS_TASK_LOCK="$r/lock" \
     SYNOWEBAPI="$r/synowebapi" SEAMLESS_ROOT_DIR="$rd" WETTY_EXTS_PKG="$r/pkg" WETTY_PKG="$r/pkg" PAM_SSHD_FILE="$r/pam_sshd" SYNOPKG="$r/synopkg" sh "$r/cmd"; }
 legacy_task() { # $1 = name, $2 = command, $3 = owner: a task in the fake Task Scheduler
     jq --arg n "$1" --arg c "$2" --arg o "${3:-root}" '. + [{task_name: $n, event: "bootup", operation_type: "script", owner: {"0": $o}, operation: $c}]' "$r/tasks.json" > "$r/tasks.new" && mv "$r/tasks.new" "$r/tasks.json"; }
@@ -104,10 +104,10 @@ mkroot; mkpkg 1.0-6; mkdir -p "$r/elsewhere"; ln -s "$r/elsewhere" "$rd"; WAIT=1
 
 # ---- stop ------------------------------------------------------------------------------------------------------------------
 mkroot; mkpkg 1.0-6; task start 1.0-6 >/dev/null
-echo stopping > "$r/sysstate"; cp "$r/pam_sshd" "$r/before"; : > "$r/calls"; task stop; rc=$?
-[ $rc -eq 0 ] && cmp -s "$r/before" "$r/pam_sshd" && [ -f "$rd/seamless.sh" ] && [ ! -s "$r/calls" ] && ok "stop at a NAS shutdown: nothing changes" || bad "shutdown stop changed things: rc=$rc"
-rm -f "$r/sysstate"; echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; task stop; rc=$?
-[ $rc -eq 0 ] && [ "$(ours)" = 0 ] && [ ! -e "$rd" ] && ok "stop from the uninstall wizard: the PAM line and the copies are gone" || bad "uninstall stop: rc=$rc lines=$(ours)"
+cp "$r/pam_sshd" "$r/before"; : > "$r/calls"; STOPWAIT=4 task stop; rc=$?
+[ $rc -eq 0 ] && cmp -s "$r/before" "$r/pam_sshd" && [ -f "$rd/seamless.sh" ] && [ ! -s "$r/calls" ] && ok "stop at a NAS shutdown (the package stays installed): nothing changes" || bad "shutdown stop changed things: rc=$rc"
+echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; ( sleep 0.3; rm -f "$r/pkg/INFO" ) & task stop; rc=$?; wait
+[ $rc -eq 0 ] && [ "$(ours)" = 0 ] && [ ! -e "$rd" ] && ok "stop from the uninstall wizard: waits for DSM to remove the package, then the PAM line and the copies are gone" || bad "uninstall stop: rc=$rc lines=$(ours)"
 grep -vF pam_dsm_session "$DSM_PAM" | cmp -s - "$r/pam_sshd" && ok "stop: DSM's PAM file is byte for byte as it shipped" || bad "stop: PAM file differs"
 ! grep -q '^start wetty-exts' "$r/calls" && ok "stop: the package being uninstalled is not started again" || bad "stop: started the package"
 grep -q '^start wetty$' "$r/calls" && ok "stop: WeTTY is restarted so it asks for the password again" || bad "stop: WeTTY not restarted"
@@ -130,11 +130,11 @@ mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY; echo extra"; task 
 [ "$(tasks)" = "WeTTY Extensions," ] && grep -q 'kept the task "WeTTY Extensions"' "$r/log" && ok "start: a hand-made task whose command was changed is kept, and logged" || bad "changed legacy deleted"
 mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY" admin; task start 1.0-6
 [ "$(tasks)" = "WeTTY Extensions," ] && ok "start: a task with that command run by another user than root is kept" || bad "non-root legacy deleted"
-mkroot; mkpkg 1.0-6; task start 1.0-6 >/dev/null; legacy_task "WeTTY Extensions" "$LEGACY"; task stop
+mkroot; mkpkg 1.0-6; task start 1.0-6 >/dev/null; legacy_task "WeTTY Extensions" "$LEGACY"; rm -f "$r/pkg/INFO"; task stop
 [ "$(tasks)" = "" ] && [ "$(ours)" = 0 ] && ok "stop (uninstall): deletes the hand-made task too, so it cannot run the package's script as root later" || bad "stop kept legacy: $(tasks)"
 mkroot; mkpkg 1.0-6; legacy_task "wetty-exts-bootup" "$(printf 'set -- start 1.0-6\n'; cat "$TASK")"; legacy_task "WeTTY Extensions" "$LEGACY"; task start 1.0-6
 [ "$(tasks)" = "wetty-exts-bootup," ] && ! grep -q 'kept the task' "$r/log" && ok "start: this package's own task (whose text holds the old command) is neither deleted nor reported" || bad "own task flagged: $(tasks) $(grep kept "$r/log")"
-mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; echo stopping > "$r/sysstate"; task stop
+mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; STOPWAIT=3 task stop
 [ "$(tasks)" = "WeTTY Extensions," ] && ok "stop at a NAS shutdown: does not touch Task Scheduler either" || bad "shutdown touched tasks"
 mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; rm "$r/synowebapi"; task start 1.0-6
 [ "$(ours)" = 1 ] && ok "without synowebapi: the setup still runs" || bad "no synowebapi broke start"
@@ -147,7 +147,13 @@ echo "22022 openssh seamless" > "$r/pkg/var/ssh-target"; task start 1.0-6; echo 
 [ "$(grep -c '^stop wetty$' "$r/calls")" = 1 ] && ok "a different target than the one remembered: restarted again" || bad "did not restart on a new target"
 mkroot; mkpkg 1.0-5; echo "22022 openssh" > "$r/pkg/var/ssh-target"; task start 1.0-5; mkpkg 1.0-6; : > "$r/calls"; task start 1.0-6
 [ "$(grep -c '^stop wetty$' "$r/calls")" = 1 ] && ok "after an upgrade: restarted once more (the new version may sign in there)" || bad "no restart after upgrade"
-task stop; [ ! -e "$rd/wetty-target-seen" ] && ok "stop: the remembered target goes with the copies" || bad "stop left wetty-target-seen"
+rm -f "$r/pkg/INFO"; task stop; [ ! -e "$rd/wetty-target-seen" ] && ok "stop: the remembered target goes with the copies" || bad "stop left wetty-target-seen"
+
+# ---- boot before DSM has started WeTTY --------------------------------------------------------------------------------------
+mkroot; mkpkg 1.0-6; rm -f "$r/state/wetty"; ( sleep 0.5; : > "$r/state/wetty" ) & task start 1.0-6; rc=$?; wait
+[ $rc -eq 0 ] && [ "$(ours)" = 1 ] && [ -f "$r/state/wetty-exts" ] && grep -q "WeTTY is up" "$r/log" && ok "boot before WeTTY is up: the PAM line at once, then waits for WeTTY and starts this package" || bad "boot before WeTTY: rc=$rc exts=$(ls "$r/state")"
+mkroot; mkpkg 1.0-6; rm -f "$r/state/wetty"; WETTYWAIT=3 task start 1.0-6; rc=$?
+[ $rc -eq 0 ] && [ "$(ours)" = 1 ] && grep -q "WeTTY did not start" "$r/log" && ok "WeTTY never starts: the setup is in place, and the wait ends" || bad "WeTTY never starts: rc=$rc"
 
 # ---- detached: returns at once ----------------------------------------------------------------------------------------------
 mkroot; { echo "set -- start 1.0-6"; cat "$TASK"; } > "$r/cmd"

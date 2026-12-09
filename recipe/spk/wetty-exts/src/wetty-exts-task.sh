@@ -9,7 +9,9 @@
 # each only if the copy matches the SHA-256 that DSM's own root-owned INFO lists for it, then runs the root-owned seamless.sh start
 # (puts the PAM line in place, restarts WeTTY when it needs to). Nothing in the package folder is ever executed by root.
 # stop runs the root-owned seamless.sh stop (takes the PAM line out, deletes the copies) only when the package is being uninstalled:
-# at a NAS shutdown it changes nothing, so the PAM file is not rewritten twice per reboot (start checks everything again at boot).
+# it waits, detached, for the uninstall to remove /var/packages/wetty-exts. At a NAS shutdown the package stays, the wait ends with
+# the shutdown and nothing changes, so the PAM file is not rewritten twice per reboot. (DSM runs shutdown tasks while systemd still
+# reports the system as running, so systemd cannot tell the two apart.)
 # Both also delete the boot-up task that versions before 1.0-6 had the administrator create by hand, if its command is exactly the
 # documented one (LEGACY_COMMAND): its first part would run the package's own seamless.sh as root whenever the copies are missing.
 #
@@ -26,12 +28,16 @@ JQ="${JQ:-jq}"
 LEGACY_COMMAND='[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start'
 WAIT_STEPS="${WETTY_EXTS_TASK_WAIT:-120}"   # 5 s each: how long start waits for the package (10 minutes)
 SLEEP="${WETTY_EXTS_TASK_SLEEP:-5}"
+STOP_STEPS="${WETTY_EXTS_TASK_STOP_WAIT:-24}"   # SLEEP each: how long stop waits for an uninstall to remove the package (2 minutes)
+WETTY_STEPS="${WETTY_EXTS_TASK_WETTY_WAIT:-60}" # SLEEP each: how long start waits at boot for DSM to start WeTTY (5 minutes)
+SYNOPKG="${SYNOPKG:-/usr/syno/bin/synopkg}"
 ROOT_FILES="lib/security/pam_dsm_session.so:pam_dsm_session.so share/seamless.sh:seamless.sh share/sshd-local-password.sh:sshd-local-password.sh"
 IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
 [ "${IS_ROOT}" = 1 ] || [ -n "${WETTY_SEAMLESS_TEST}" ] || { echo "must run as root" >&2; exit 1; }
 
 log() { mkdir -p "$(dirname "${LOG}")" 2>/dev/null; echo "$(date) wetty-exts task: $*" >> "${LOG}"; }
 
+wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"running"'; }
 package_version() { sed -n 's/^version="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
 info_sums() { sed -n 's/^wetty_exts_sha256="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
 installed_version() { cat "${ROOT_DIR}/VERSION" 2>/dev/null; }
@@ -143,12 +149,29 @@ do_start() {
     sh "${ROOT_DIR}/seamless.sh" start >> "${LOG}" 2>&1 9>&-; rc=$?
     log "start: seamless.sh start exited ${rc}"
     unlock
+    [ "${rc}" = 0 ] || return "${rc}"
+    # At boot this task can run before DSM has started WeTTY: seamless.sh then neither restarts WeTTY nor starts this package (DSM
+    # does not start it by itself, it depends on WeTTY). Wait for WeTTY, then let seamless.sh do that part.
+    wetty_running && return 0
+    n=0
+    until wetty_running; do
+        n=$((n + 1)); [ "${n}" -gt "${WETTY_STEPS}" ] && { log "start: WeTTY did not start, nothing more to do"; return 0; }
+        sleep "${SLEEP}"
+    done
+    lock || return 1
+    sh "${ROOT_DIR}/seamless.sh" start >> "${LOG}" 2>&1 9>&-; rc=$?
+    log "start: WeTTY is up, seamless.sh start exited ${rc}"
+    unlock
     return "${rc}"
 }
 
 do_stop() {
-    # at a NAS shutdown (systemd is stopping), leave everything as it is
-    case "$(systemctl is-system-running 2>/dev/null)" in stopping) return 0 ;; esac
+    # undo only once the uninstall has removed the package; at a shutdown it stays, and this wait ends with the shutdown
+    n=0
+    while [ -e "${PKG}/INFO" ]; do
+        n=$((n + 1)); [ "${n}" -gt "${STOP_STEPS}" ] && return 0
+        sleep "${SLEEP}"
+    done
     lock || return 1
     remove_legacy_tasks
     copies_ok || { log "stop: no root-owned copy, nothing to undo"; unlock; return 0; }
@@ -166,7 +189,9 @@ start)
     ( trap '' HUP; do_start "$2" ) </dev/null >/dev/null 2>&1 &
     ;;
 stop)
-    do_stop; exit $?
+    # detached too: at uninstall DSM removes the package after this task is started, and this waits for that
+    if [ -n "${WETTY_EXTS_TASK_FOREGROUND}" ]; then do_stop; exit $?; fi
+    ( trap '' HUP; do_stop ) </dev/null >/dev/null 2>&1 &
     ;;
 *)
     echo "usage: $0 start <version> | stop" >&2; exit 2

@@ -33,7 +33,8 @@ request are welcome; the task page is SynoCommunity's, in English or French):
   adds the PAM line. The wizard runs it once right away; WeTTY restarts (open WeTTY windows end) and from then on signs you in
   without a password prompt. `/var/packages/wetty/var/ssh-target` ends in `seamless` (for example `22 dsm seamless`) when it does.
   It runs at every boot, which also puts the line back after a DSM update replaced `/etc/pam.d/sshd`.
-- **`wetty-exts-shutdown`** (event Shutdown): at a normal shutdown it changes nothing. When you uninstall the package, the
+- **`wetty-exts-shutdown`** (event Shutdown): at a normal shutdown it changes nothing: it undoes the setup only once DSM has
+  removed the package, which happens at an uninstall, not at a shutdown. When you uninstall the package, the
   uninstall wizard runs it to undo the setup, then deletes both tasks.
 
 The upgrade wizard updates both tasks and runs the boot-up one again, so a new version is applied without a reboot. The task log
@@ -164,7 +165,7 @@ SSH in to the NAS, then `sudo -i`:
 | Command | What it does |
 |---|---|
 | `sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start` | Sets the sign-in up, or applies it again: checks and copies the files, puts the PAM line in place, restarts WeTTY when it needs to and starts WeTTY Extensions again. It goes on in the background; its result is in `/var/log/packages/wetty-exts.log`. |
-| `sh /var/packages/wetty-exts/scripts/scheduled_task_shutdown stop` | Undoes it: removes the PAM line, the copies and the block of `sshd-local-password.sh`, and restarts WeTTY so it asks for the password again. The boot-up task puts it all back at the next boot unless you disable that task. |
+| `/usr/local/lib/wetty-exts/seamless.sh stop` | Undoes it without uninstalling: removes the PAM line, the copies and the block of `sshd-local-password.sh`, and restarts WeTTY so it asks for the password again. Disable `wetty-exts-bootup` in Task Scheduler too, or it puts everything back at the next boot. (The shutdown script undoes the setup only once an uninstall has removed the package; run by hand while the package is installed, it waits two minutes and changes nothing.) |
 | `/usr/local/lib/wetty-exts/seamless.sh status` | Prints *in place* or *not in place*. |
 | `/usr/local/lib/wetty-exts/sshd-local-password.sh on` (`off`, `status`; `dsm` or `openssh` to pick one sshd) | Allows password authentication from the NAS itself only, see *If password login is switched off in sshd*. |
 | `cat /var/packages/wetty/var/ssh-target` | Which sshd WeTTY signs in to and how: for example `22 dsm seamless`, or `22022 openssh` with the OpenSSH package. |
