@@ -132,6 +132,8 @@ mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY" admin; task start 
 [ "$(tasks)" = "WeTTY Extensions," ] && ok "start: a task with that command run by another user than root is kept" || bad "non-root legacy deleted"
 mkroot; mkpkg 1.0-6; task start 1.0-6 >/dev/null; legacy_task "WeTTY Extensions" "$LEGACY"; task stop
 [ "$(tasks)" = "" ] && [ "$(ours)" = 0 ] && ok "stop (uninstall): deletes the hand-made task too, so it cannot run the package's script as root later" || bad "stop kept legacy: $(tasks)"
+mkroot; mkpkg 1.0-6; legacy_task "wetty-exts-bootup" "$(printf 'set -- start 1.0-6\n'; cat "$TASK")"; legacy_task "WeTTY Extensions" "$LEGACY"; task start 1.0-6
+[ "$(tasks)" = "wetty-exts-bootup," ] && ! grep -q 'kept the task' "$r/log" && ok "start: this package's own task (whose text holds the old command) is neither deleted nor reported" || bad "own task flagged: $(tasks) $(grep kept "$r/log")"
 mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; echo stopping > "$r/sysstate"; task stop
 [ "$(tasks)" = "WeTTY Extensions," ] && ok "stop at a NAS shutdown: does not touch Task Scheduler either" || bad "shutdown touched tasks"
 mkroot; mkpkg 1.0-6; legacy_task "WeTTY Extensions" "$LEGACY"; rm "$r/synowebapi"; task start 1.0-6

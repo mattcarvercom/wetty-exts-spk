@@ -90,7 +90,8 @@ lock() {
 unlock() { exec 9>&-; }
 
 # Delete the root boot-up task made by hand for a version before 1.0-6, only if its command is exactly the documented one (any
-# change and it is left alone, and logged). Through DSM's own WebAPI, run by root here as Task Scheduler itself does.
+# change and it is left alone, and logged). This package's own tasks hold this text, LEGACY_COMMAND included, and are skipped.
+# Through DSM's own WebAPI, run by root here as Task Scheduler itself does.
 remove_legacy_tasks() {
     [ -x "${SYNOWEBAPI}" ] || return 0
     command -v "${JQ}" >/dev/null 2>&1 || { log "jq is missing: did not look for a task made by hand before 1.0-6"; return 0; }
@@ -98,6 +99,7 @@ remove_legacy_tasks() {
     "${SYNOWEBAPI}" --exec api=SYNO.Core.EventScheduler method=list version=1 2>/dev/null 9>&- > "${tmpl}" || { rm -f "${tmpl}"; return 0; }
     "${JQ}" -r --arg cmd "${LEGACY_COMMAND}" '.data[]? | select(.operation_type == "script" and .event == "bootup")
         | select((.operation // "") | test("seamless\\.sh install"))
+        | select((.operation | contains("LEGACY_COMMAND=")) | not)
         | (if ((.operation | gsub("^[[:space:]]+|[[:space:]]+$"; "")) == $cmd) and (.owner["0"] == "root") then "delete" else "keep" end) + " " + (.task_name | tojson)' \
         "${tmpl}" 2>/dev/null 9>&- | while read -r what name; do
         if [ "${what}" = delete ]; then
