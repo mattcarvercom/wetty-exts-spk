@@ -10,40 +10,48 @@ Optional extras for the [WeTTY](https://github.com/mattcarvercom/wetty-spk) pack
 ## Requirements
 
 - The [WeTTY](https://github.com/mattcarvercom/wetty-spk) package (4.2.1-3 or newer) and DSM's SSH service (or the OpenSSH package's sshd, see below).
-- An administrator who can create one Task Scheduler task (the install wizard shows the steps).
-- Why a separate package: it adds a PAM module that DSM's SSH server loads as root, and a root task. Keeping that apart from the
+- An administrator, who types their DSM password once in the install wizard so it can create two Task Scheduler tasks run by root.
+- Why a separate package: it adds a PAM module that DSM's SSH server loads as root, and root tasks. Keeping that apart from the
   WeTTY package lets you leave it out; WeTTY itself is the same with or without it.
 
 ## What it does
 
 With this package the WeTTY window opens your shell **without asking for your password again**. You are already signed in to DSM;
-WeTTY proves that to the SSH server instead of typing a password into it. It is off until you do one setup step (below), and
-until then nothing changes: WeTTY asks for your password as before.
+WeTTY proves that to the SSH server instead of typing a password into it. It is off until the install wizard's last page has
+created its tasks (below), and until then nothing changes: WeTTY asks for your password as before.
 
 It works with **DSM's own SSH service** (the default WeTTY uses). It also works with the **OpenSSH package's sshd** when that
 sshd's PAM can use DSM's modules (see *The OpenSSH package* below); if it cannot, WeTTY asks for the password there. Passwords, keys, LDAP and domain accounts keep working exactly as before.
 
 ### Setup (once)
 
-The install wizard shows these steps (its translations are machine-translated; corrections by pull request are welcome). DSM 7
-does not let a package change DSM's own files, and `/etc/pam.d/sshd` is one of them, so this takes one Task Scheduler task:
+DSM 7 does not let a package change DSM's own files, and `/etc/pam.d/sshd` is one of them, so this takes two Task Scheduler
+tasks run by root. The last page of the install wizard creates them (its own pages are machine-translated, corrections by pull
+request are welcome; the task page is SynoCommunity's, in English or French):
 
-1. Open **Control Panel > Task Scheduler > Create > Triggered Task > User-defined script**.
-2. **General** tab: name it *WeTTY Extensions*, user **root**, event **Boot-up**.
-3. **Task Settings** tab, *Run command* (one line):
+- **`wetty-exts-bootup`** (event Boot-up): copies the module and scripts to `/usr/local/lib/wetty-exts` after checking them, and
+  adds the PAM line. The wizard runs it once right away; WeTTY restarts (open WeTTY windows end) and from then on signs you in
+  without a password prompt. `/var/packages/wetty/var/ssh-target` ends in `seamless` (for example `22 dsm seamless`) when it does.
+  It runs at every boot, which also puts the line back after a DSM update replaced `/etc/pam.d/sshd`.
+- **`wetty-exts-shutdown`** (event Shutdown): at a normal shutdown it changes nothing. When you uninstall the package, the
+  uninstall wizard runs it to undo the setup, then deletes both tasks.
 
-    ```
-    [ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start
-    ```
+The upgrade wizard updates both tasks and runs the boot-up one again, so a new version is applied without a reboot. The task log
+is `/var/log/packages/wetty-exts.log`.
 
-4. Save, then select the task and click **Run**. WeTTY restarts (open WeTTY windows end) and from then on signs you in without
-   a password prompt. `/var/packages/wetty/var/ssh-target` ends in `seamless` (for example `22 dsm seamless`) when it does.
+**Why DSM asks for your password.** On DSM 7 a package's scripts cannot run as root, and creating a root task is the one thing
+DSM guards with a password. The wizard sends it to DSM only to create the tasks and clears it before the package's own scripts
+run; WeTTY never sees it. The tasks are made by SynoCommunity's spksrc framework
+([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): each task's command is the script's own text, kept by Task
+Scheduler, so nothing in the package folder is run by root.
 
-The task runs at every boot, which also puts the line back after a DSM update replaced `/etc/pam.d/sshd`.
+**Without the wizard.** Untick its box (or if DSM refuses), and the next page shows each task's name, event and a one-line
+command to paste into **Control Panel > Task Scheduler > Create > Triggered Task > User-defined script**, user **root**. That
+command checks the SHA-256 of the root-owned copy of the script in `/var/packages/wetty-exts/scripts/` before it runs it. Save,
+then **Run** the boot-up task.
 
-**Why a task, and why DSM asks for your password.** On DSM 7 a package's scripts cannot run as root, and creating a root task is
-the one thing DSM guards with a password: when you save it, DSM asks for your DSM password. WeTTY never sees that password and
-cannot create the task for you; no package can. That is why this is a step you do yourself in DSM's own dialog.
+**Upgrading from 1.0-5 or earlier:** the *WeTTY Extensions* task you created by hand is no longer needed; delete it. Leaving it
+does no harm (both runs do the same thing, one at a time), but it is not removed when you uninstall.
 
 ### If the setup was forgotten, mangled or missed
 
@@ -53,21 +61,22 @@ password-less sign-in is on. If it does not:
 
 | Symptom | Cause and fix |
 |---|---|
-| You never created the task | Do the steps above. Nothing else is needed. |
-| The task exists but you never clicked **Run** | It runs at the next boot; or select it and click **Run** now. |
-| The command was pasted with a line break, smart quotes or a missing part | Task Scheduler runs it as is, so it fails. Edit the task, replace the *Run command* with the one-line command above (copy it from this page, not from a chat or an email), save and **Run** it. **Action > View result** shows what it printed. |
+| The wizard's tasks were not created (box unticked, password refused) | Create them by hand as the wizard's next page showed (see *Without the wizard*), or install the same `.spk` again with Manual Install and let the wizard do it. |
+| A task made by hand was pasted with a line break, smart quotes or a missing part | Task Scheduler runs it as is, so it fails. Edit the task, replace the *Run command* with the one-line command from the wizard's page, save and **Run** it. **Action > View result** shows what it printed. |
 | The task's user is not **root** | The script stops with "must run as root" and changes nothing. Edit the task and set user **root**. |
-| The task is unchecked (disabled) | Tick it in the list, then **Run**. |
-| It worked, then stopped after a DSM update | The update replaced `/etc/pam.d/sshd`. Select the task and click **Run**, or reboot; the boot task puts the line back. |
-| After an upgrade the task prints "does not match the checksum in INFO" (in **Action > View result**) | A file in the package folder is not the one the package shipped, so the task copied nothing and kept the previous, working copies. Repair the package: in Package Center uninstall and install it again (or install the same `.spk` again with Manual Install), then **Run** the task. If it happens again, something on the NAS is changing the package's files: find out what before going on. |
-| You are not sure what state it is in | As root: `/usr/local/lib/wetty-exts/seamless.sh status` prints *in place* or *not in place*. If that file does not exist, the task has not run successfully yet. |
+| A task is unchecked (disabled) | Tick it in the list, then **Run** `wetty-exts-bootup`. |
+| It worked, then stopped after a DSM update | The update replaced `/etc/pam.d/sshd`. Select `wetty-exts-bootup` and click **Run**, or reboot; the boot task puts the line back. |
+| The log says "does not match the checksum in INFO" | A file in the package folder is not the one the package shipped, so the task copied nothing and kept the previous, working copies. Repair the package: install the same `.spk` again with Manual Install. If it happens again, something on the NAS is changing the package's files: find out what before going on. |
+| You are not sure what state it is in | `/var/log/packages/wetty-exts.log` has a line for each run. As root: `/usr/local/lib/wetty-exts/seamless.sh status` prints *in place* or *not in place*. If that file does not exist, the task has not run successfully yet. |
 
-Running the task again is always safe: it changes nothing when everything is already in place, and a `/etc/pam.d/sshd` that does
+The boot-up task runs in the background, so **Action > View result** in Task Scheduler shows nothing useful for it: read the log.
+Running it again is always safe: it changes nothing when everything is already in place, and a `/etc/pam.d/sshd` that does
 not look like DSM's is left untouched. To remove it all, see *Undo* below.
 
 ### What the task does, and why it is safe to run as root
 
-- It copies its files (the PAM module, its own script and the sshd helper) to **`/usr/local/lib/wetty-exts`, a folder only root can write**, and adds
+- Its command is the text of `wetty-exts-task.sh`, held by Task Scheduler (root-owned), not a file in the package folder.
+- It copies the package's files (the PAM module, `seamless.sh` and the sshd helper) to **`/usr/local/lib/wetty-exts`, a folder only root can write**, runs `seamless.sh` from there, which adds
   **one line** to DSM's `/etc/pam.d/sshd` that names that copy:
 
     ```
@@ -80,8 +89,9 @@ not look like DSM's is left untouched. To remove it all, see *Undo* below.
   rule in its auth part) nothing is changed. The first time, a copy of the original is kept in
   `/var/packages/wetty-exts/var/pam-sshd.orig`.
 - **Why a copy:** the package's own files are owned by DSM's package system, not by root. If sshd (root) loaded the module from
-  the package folder, or Task Scheduler ran the script from there, anyone who could write there could get root. The copies are made only by an administrator's actions: by the first run of the task, and again
-  only when the package version in DSM's own `INFO` file changes (an upgrade). Even then each file is copied only if its SHA-256
+  the package folder, or Task Scheduler ran the script from there, anyone who could write there could get root. The copies are
+  made when the package version in DSM's own `INFO` file changes (an install or upgrade by an administrator), or when a copy is
+  missing or not root-owned. Even then each file is copied only if its SHA-256
   matches the checksum the package lists in `INFO`: DSM writes its copy of `INFO` itself, root-owned, from the package you
   installed, so a file changed in the package folder after the upgrade does not match, and nothing is copied. A file changed in
   the package folder later is never copied and never run as root.
@@ -131,21 +141,20 @@ session and an open terminal, at most 30 requests a minute), DSM's own check of 
 
 ### Undo
 
-1. In Task Scheduler delete the *WeTTY Extensions* task.
-2. Run `/usr/local/lib/wetty-exts/seamless.sh stop` as root (the uninstall wizard shows this). It removes the line, deletes the copies
-   and restarts WeTTY so it asks for the password again.
-3. Uninstall the package if you like.
+Uninstall the package. The uninstall wizard runs `wetty-exts-shutdown`, which removes the line, deletes the copies and restarts
+WeTTY so it asks for the password again, then deletes both tasks. To undo it without uninstalling, run
+`/usr/local/lib/wetty-exts/seamless.sh stop` as root and disable `wetty-exts-bootup` in Task Scheduler (or it comes back at the next boot).
 
-If you uninstalled first, the line stays in `/etc/pam.d/sshd` but is harmless (it starts with `-`, so a missing module is skipped,
+If the setup was not undone (a task made by hand before 1.0-6 that was left, or the uninstall step skipped), the line stays in `/etc/pam.d/sshd` but is harmless (it starts with `-`, so a missing module is skipped,
 and every login works as before; the module copy stays in `/usr/local/lib/wetty-exts`). To remove it, delete the line containing
 `pam_dsm_session.so` from `/etc/pam.d/sshd` and the folder `/usr/local/lib/wetty-exts`, as root.
 
 
 ## Troubleshooting
 
-- **Still asked for a password after the setup:** check `/var/packages/wetty/var/ssh-target`: it should end in `seamless`. If not, is the line in `/etc/pam.d/sshd` (`grep pam_dsm_session /etc/pam.d/sshd`)? Select the Task Scheduler task and click Run. After a DSM update that replaced the file, the task puts the line back at the next boot. WeTTY chooses how it signs in only when it starts, so the task restarts it when this changes. With the OpenSSH package only, see below.
-- **The package installs but nothing changes:** it does nothing until the task has run once. See *If the setup was forgotten, mangled or missed*.
-- **Package Center shows WeTTY Extensions as stopped:** DSM stops a package when the package it depends on (WeTTY) stops, and does not start it again. The sign-in does not depend on this package running, only on its files. The Task Scheduler task starts it again: select the task and click Run (it also does this at every boot).
+- **Still asked for a password after the setup:** check `/var/packages/wetty/var/ssh-target`: it should end in `seamless`. If not, is the line in `/etc/pam.d/sshd` (`grep pam_dsm_session /etc/pam.d/sshd`)? Select `wetty-exts-bootup` in Task Scheduler and click Run, then read `/var/log/packages/wetty-exts.log`. After a DSM update that replaced the file, the task puts the line back at the next boot. WeTTY chooses how it signs in only when it starts, so the task restarts it when this changes. With the OpenSSH package only, see below.
+- **The package installs but nothing changes:** it does nothing until the boot-up task has run once (the wizard runs it when it creates it). See *If the setup was forgotten, mangled or missed*.
+- **Package Center shows WeTTY Extensions as stopped:** DSM stops a package when the package it depends on (WeTTY) stops, and does not start it again. The sign-in does not depend on this package running, only on its files. The boot-up task starts it again: select `wetty-exts-bootup` and click Run (it also does this at every boot).
 - **WeTTY is older than 4.2.1-3:** this package depends on WeTTY 4.2.1-3 or newer and refuses to install otherwise; update WeTTY first.
 
 ## If password login is switched off in sshd

@@ -3,7 +3,7 @@
     "step_title": "アンインストールの前に",
     "items": [
       {
-        "desc": "パスワードなしのサインインを設定した場合は、まず <b>タスク スケジューラ</b> の <i>WeTTY Extensions</i> タスクを削除し、root で <code>/usr/local/lib/wetty-exts/seamless.sh stop</code> を実行してください。DSM の SSH ログイン ファイルから行が削除され、コピーも削除されます。WeTTY は自動的にパスワード入力に戻ります。 <i>sshd-local-password.sh</i> を使用した場合、それが sshd の設定に追加した内容も削除されます。"
+        "desc": "1.0-6 より前のバージョン用に <i>WeTTY Extensions</i> タスクを手動で作成した場合は、<b>コントロール パネル &gt; タスク スケジューラ</b> で削除してください。このパッケージが作成したタスクは自動で削除されます。次のページでシャットダウン タスクが実行され、DSM の SSH サインイン ファイルから行を削除し、コピーを削除し、<i>sshd-local-password.sh</i> を使った場合は sshd の設定に追加した内容も削除します。その後、WeTTY は自動的に再びパスワードを尋ねます。"
       }
     ]
   }

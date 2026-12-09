@@ -15,7 +15,7 @@ permissions:
 
 env:
   # spksrc commit the recipe is built against (a SynoCommunity/spksrc master commit)
-  SPKSRC_REF: 4ecb4ba938ce05b3632779f99b6b301c6cadaeea
+  SPKSRC_REF: f00c001f142b0d5e153b9daff935d8f61036fa38
 
 jobs:
   build:
@@ -44,6 +44,7 @@ jobs:
           src/test/run-tests.sh
           bash src/test/sshpass-tests.sh
           bash test/seamless-root.test.sh
+          bash test/task.test.sh
           sh test/sshd-local-password.test.sh
       - name: Fetch spksrc and add the recipe
         run: |
@@ -66,6 +67,16 @@ jobs:
             file "chk/$f" | tee -a elf.out; grep -q -- "${{ matrix.elf }}" <(file "chk/$f")
           done
           test -x chk/share/seamless.sh
+      - name: The wizards create the root tasks, from the task script as built
+        run: |
+          mkdir spkx && tar -xf dist/*.spk -C spkx
+          for e in bootup shutdown; do test -f spkx/scripts/scheduled_task_$e; done
+          cmp spkx/scripts/scheduled_task_bootup recipe/spk/wetty-exts/src/wetty-exts-task.sh
+          for f in spkx/WIZARD_UIFILES/install_uifile* spkx/WIZARD_UIFILES/upgrade_uifile* spkx/WIZARD_UIFILES/uninstall_uifile*; do
+            grep -q 'spksrc:scheduled-task' "$f" || { echo "no scheduled task step in $f"; exit 1; }
+          done
+          ls spkx/WIZARD_UIFILES/install_uifile_??? | wc -l | grep -qx 8
+          jq -r '.[].deactivate_v2 // empty' spkx/WIZARD_UIFILES/install_uifile | grep -q "set -- 'start' '$(sed -n 's/^SPK_VERS *= *//p' recipe/spk/wetty-exts/Makefile)-$(sed -n 's/^SPK_REV *= *//p' recipe/spk/wetty-exts/Makefile)'"
       - name: INFO lists the checksums of the files the root task copies, and they match the package
         run: |
           sums=$(tar -xOf dist/*.spk INFO | sed -n 's/^wetty_exts_sha256="\(.*\)"$/\1/p')

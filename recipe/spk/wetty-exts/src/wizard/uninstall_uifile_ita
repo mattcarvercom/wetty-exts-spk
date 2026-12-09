@@ -3,7 +3,7 @@
     "step_title": "Prima della disinstallazione",
     "items": [
       {
-        "desc": "Se hai configurato l'accesso senza password, elimina prima l'attività <i>WeTTY Extensions</i> in <b>Pianificazione attività</b>, poi esegui <code>/usr/local/lib/wetty-exts/seamless.sh stop</code> come root. Rimuove la riga dal file di accesso SSH di DSM ed elimina le copie; WeTTY torna da solo a chiedere la password. Rimuove anche ciò che <i>sshd-local-password.sh</i> ha aggiunto alla configurazione di sshd, se l'hai usato."
+        "desc": "Se avevi creato a mano un'attività <i>WeTTY Extensions</i> per una versione precedente alla 1.0-6, eliminala in <b>Pannello di controllo &gt; Pianificazione attività</b>. Le attività create da questo pacchetto vengono eliminate per te: la pagina successiva esegue l'attività di arresto, che rimuove la riga dal file di accesso SSH di DSM, elimina le copie e rimuove ciò che <i>sshd-local-password.sh</i> ha aggiunto alla configurazione di sshd, se l'hai usato. WeTTY torna poi da solo a chiedere la password."
       }
     ]
   }

@@ -3,7 +3,7 @@
     "step_title": "Antes de desinstalar",
     "items": [
       {
-        "desc": "Si configuró el inicio de sesión sin contraseña, elimine primero la tarea <i>WeTTY Extensions</i> en el <b>Programador de tareas</b> y ejecute <code>/usr/local/lib/wetty-exts/seamless.sh stop</code> como root. Quita la línea del archivo de inicio de sesión SSH de DSM y borra las copias; WeTTY vuelve solo a pedir la contraseña. También elimina lo que <i>sshd-local-password.sh</i> añadió a la configuración de sshd, si lo usó."
+        "desc": "Si creó a mano una tarea <i>WeTTY Extensions</i> para una versión anterior a la 1.0-6, elimínela en <b>Panel de control &gt; Programador de tareas</b>. Las tareas que creó este paquete se eliminan por usted: la página siguiente ejecuta la tarea de apagado, que quita la línea del archivo de inicio de sesión SSH de DSM, elimina las copias y quita lo que <i>sshd-local-password.sh</i> añadió a la configuración de sshd, si lo usó. Después WeTTY vuelve a pedir la contraseña por sí solo."
       }
     ]
   }

@@ -1,6 +1,6 @@
 SPK_NAME = wetty-exts
 SPK_VERS = 1.0
-SPK_REV = 5
+SPK_REV = 6
 SPK_ICON = src/wetty-exts.png
 
 # The PAM module and the sshpass stand-in are built from src/ by cross/wetty-exts (recipe/seed-source.sh packs them);
@@ -18,22 +18,29 @@ SPK_DEPENDS = "wetty>=4.2.1-3"
 MAINTAINER = @mattcarvercom
 MAINTAINER_URL = https://github.com/mattcarvercom
 DISPLAY_NAME = WeTTY Extensions
-DESCRIPTION = Optional extras for the WeTTY package. Password-less sign-in: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again. Needs one Task Scheduler task, which the install wizard shows, and WeTTY 4.2.1-3 or newer.
-DESCRIPTION_CHS = WeTTY 套件的可选扩展。无密码登录：WeTTY 窗口使用您已有的 DSM 会话直接打开 shell，无需再次输入密码。需要一个任务计划任务，安装向导中有说明，以及 WeTTY 4.2.1-3 或更高版本。
-DESCRIPTION_FRE = Extensions facultatives pour le paquet WeTTY. Connexion sans mot de passe : la fenêtre WeTTY ouvre votre shell avec la session DSM déjà ouverte, sans redemander le mot de passe. Nécessite une tâche dans le Planificateur de tâches, indiquée dans l’assistant d’installation, et WeTTY 4.2.1-3 ou plus récent.
-DESCRIPTION_GER = Optionale Erweiterungen für das WeTTY-Paket. Anmeldung ohne Passwort: Das WeTTY-Fenster öffnet Ihre Shell mit der bestehenden DSM-Sitzung, ohne erneut nach dem Passwort zu fragen. Erfordert eine Aufgabe im Aufgabenplaner, die der Installationsassistent zeigt, und WeTTY 4.2.1-3 oder neuer.
-DESCRIPTION_ITA = Estensioni facoltative per il pacchetto WeTTY. Accesso senza password: la finestra WeTTY apre la tua shell con la sessione DSM già attiva, senza chiedere di nuovo la password. Richiede un’attività in Pianificazione attività, indicata nella procedura guidata di installazione, e WeTTY 4.2.1-3 o successivo.
-DESCRIPTION_JPN = WeTTY パッケージのオプション拡張機能。パスワードなしのサインイン：WeTTY ウィンドウが、すでに行った DSM のセッションを使ってパスワードを再入力せずにシェルを開きます。タスク スケジューラのタスクが 1 つ必要です。手順はインストール ウィザードに表示されます。WeTTY 4.2.1-3 以降が必要です。
-DESCRIPTION_PTB = Extensões opcionais para o pacote WeTTY. Login sem senha: a janela do WeTTY abre seu shell com a sessão do DSM que você já tem, sem pedir a senha novamente. Requer uma tarefa no Agendador de Tarefas, mostrada no assistente de instalação, e o WeTTY 4.2.1-3 ou mais recente.
-DESCRIPTION_RUS = Необязательные расширения для пакета WeTTY. Вход без пароля: окно WeTTY открывает вашу оболочку с помощью уже открытого сеанса DSM, не запрашивая пароль повторно. Требуется одно задание в Планировщике заданий, которое показано в мастере установки, и WeTTY 4.2.1-3 или новее.
-DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. Requiere una tarea en el Programador de tareas, que se muestra en el asistente de instalación, y WeTTY 4.2.1-3 o posterior.
+DESCRIPTION = Optional extras for the WeTTY package. Password-less sign-in: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again. The install wizard creates the two Task Scheduler tasks it needs, asking for your DSM password once. Needs WeTTY 4.2.1-3 or newer.
+DESCRIPTION_CHS = WeTTY 套件的可选扩展。无密码登录：WeTTY 窗口使用您已有的 DSM 会话直接打开 shell，无需再次输入密码。安装向导会创建所需的两个任务计划任务，只需输入一次 DSM 密码。需要 WeTTY 4.2.1-3 或更高版本。
+DESCRIPTION_FRE = Extensions facultatives pour le paquet WeTTY. Connexion sans mot de passe : la fenêtre WeTTY ouvre votre shell avec la session DSM déjà ouverte, sans redemander le mot de passe. L’assistant d’installation crée les deux tâches du Planificateur de tâches nécessaires, en demandant une fois votre mot de passe DSM. Nécessite WeTTY 4.2.1-3 ou plus récent.
+DESCRIPTION_GER = Optionale Erweiterungen für das WeTTY-Paket. Anmeldung ohne Passwort: Das WeTTY-Fenster öffnet Ihre Shell mit der bestehenden DSM-Sitzung, ohne erneut nach dem Passwort zu fragen. Der Installationsassistent erstellt die zwei benötigten Aufgaben im Aufgabenplaner, dabei fragt er einmal nach Ihrem DSM-Passwort. Erfordert WeTTY 4.2.1-3 oder neuer.
+DESCRIPTION_ITA = Estensioni facoltative per il pacchetto WeTTY. Accesso senza password: la finestra WeTTY apre la tua shell con la sessione DSM già attiva, senza chiedere di nuovo la password. La procedura guidata di installazione crea le due attività di Pianificazione attività necessarie, chiedendo una volta la password DSM. Richiede WeTTY 4.2.1-3 o successivo.
+DESCRIPTION_JPN = WeTTY パッケージのオプション拡張機能。パスワードなしのサインイン：WeTTY ウィンドウが、すでに行った DSM のセッションを使ってパスワードを再入力せずにシェルを開きます。必要な 2 つのタスク スケジューラのタスクはインストール ウィザードが作成します。DSM パスワードの入力は 1 回だけです。WeTTY 4.2.1-3 以降が必要です。
+DESCRIPTION_PTB = Extensões opcionais para o pacote WeTTY. Login sem senha: a janela do WeTTY abre seu shell com a sessão do DSM que você já tem, sem pedir a senha novamente. O assistente de instalação cria as duas tarefas do Agendador de Tarefas necessárias, pedindo sua senha do DSM uma vez. Requer o WeTTY 4.2.1-3 ou mais recente.
+DESCRIPTION_RUS = Необязательные расширения для пакета WeTTY. Вход без пароля: окно WeTTY открывает вашу оболочку с помощью уже открытого сеанса DSM, не запрашивая пароль повторно. Мастер установки создаёт два нужных задания в Планировщике заданий, один раз запрашивая пароль DSM. Требуется WeTTY 4.2.1-3 или новее.
+DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. El asistente de instalación crea las dos tareas del Programador de tareas necesarias, pidiendo su contraseña de DSM una vez. Requiere WeTTY 4.2.1-3 o posterior.
 HOMEPAGE = https://github.com/mattcarvercom/wetty-exts-spk
 LICENSE = MIT
-CHANGELOG = "Security hardening. The root task copies only files that match the checksums in the package INFO and keeps its working files private. The sshd helper no longer runs the OpenSSH package sshd as root. A refused session proof is never passed on to LDAP or domain sign-in."
+CHANGELOG = "The install and upgrade wizards now create the root tasks themselves with one DSM password, and the uninstall wizard undoes the setup and deletes them. Root no longer runs any file from the package folder, not even on the first run. A task made by hand for an earlier version can be deleted."
 
-# No service: the work is done by a root Task Scheduler task that the install wizard describes (DSM 7 does not let a package run
-# anything as root), and by WeTTY itself, which looks for this package when it starts.
+# No service: the work is done by two root Task Scheduler tasks (DSM 7 does not let a package run anything as root), and by WeTTY
+# itself, which looks for this package when it starts.
 STARTABLE = no
+
+# The root tasks, created by the install and upgrade wizards (spksrc's scheduled-task.mk): the script's text is the task command,
+# after "set -- <arguments>". start waits for this version's INFO, because the wizard runs it before the package is in place.
+SCHEDULED_TASK_BOOTUP = src/wetty-exts-task.sh start $(SPK_VERS)-$(SPK_REV)
+SCHEDULED_TASK_SHUTDOWN = src/wetty-exts-task.sh stop
+SCHEDULED_TASK_DESC = The boot-up task copies the PAM module, after checking it, to the root-owned folder /usr/local/lib/wetty-exts and adds one line to DSM’s /etc/pam.d/sshd. The shutdown task undoes that when the package is uninstalled, and changes nothing at a normal shutdown
+SCHEDULED_TASK_DESC_FRE = La tâche de démarrage copie le module PAM, après vérification, dans le dossier /usr/local/lib/wetty-exts appartenant à root et ajoute une ligne à /etc/pam.d/sshd de DSM. La tâche d’arrêt l’annule quand le paquet est désinstallé, et ne change rien à un arrêt normal
 
 WIZARDS_DIR = src/wizard/
 

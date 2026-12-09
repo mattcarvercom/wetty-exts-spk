@@ -3,7 +3,7 @@
     "step_title": "Antes de desinstalar",
     "items": [
       {
-        "desc": "Se você configurou o login sem senha, exclua primeiro a tarefa <i>WeTTY Extensions</i> no <b>Agendador de Tarefas</b> e execute <code>/usr/local/lib/wetty-exts/seamless.sh stop</code> como root. Isso remove a linha do arquivo de login SSH do DSM e apaga as cópias; o WeTTY volta sozinho a pedir a senha. Também remove o que o <i>sshd-local-password.sh</i> adicionou à configuração do sshd, se você o usou."
+        "desc": "Se você criou à mão uma tarefa <i>WeTTY Extensions</i> para uma versão anterior à 1.0-6, exclua-a em <b>Painel de Controle &gt; Agendador de Tarefas</b>. As tarefas criadas por este pacote são excluídas para você: a próxima página executa a tarefa de desligamento, que remove a linha do arquivo de login SSH do DSM, exclui as cópias e remove o que o <i>sshd-local-password.sh</i> adicionou à configuração do sshd, se você o usou. Depois o WeTTY volta a pedir a senha sozinho."
       }
     ]
   }

@@ -1,8 +1,11 @@
 # WeTTY Extensions, password-less sign-in for WeTTY: the part that must run as root (DSM 7 does not let packages run anything as root).
 # It puts this package's PAM module into DSM's /etc/pam.d/sshd, so that DSM's own sshd, and the OpenSSH package's sshd when its PAM
 # can use DSM's modules (it reads the same file), accept the proof of a signed-in DSM session from the WeTTY window instead
-# of a password. Run from a Task Scheduler task (event Boot-up, user root), whose command is
+# of a password. Run as root from the root-owned copy only, by wetty-exts-task.sh: the boot-up and shutdown tasks that the install and
+# upgrade wizards create (spksrc's SCHEDULED_TASK_BOOTUP / _SHUTDOWN), which also make and check the copies. Before 1.0-6 the task
+# was made by hand, with the command
 #   [ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start
+# which still works (start refreshes the copies after an upgrade), but its first run executes the package's own file as root.
 #
 # Why a root-owned copy: the package's own files, and its var folder, belong to this package's user (sc-wetty-exts), not to root.
 # sshd, as root, loads the PAM module on every SSH login, and Task Scheduler runs this script as root, so if they stayed in the
@@ -154,6 +157,7 @@ wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"run
 # would show this package as stopped after every restart of WeTTY. Start it again, once WeTTY is up. Nothing here depends on
 # this package running (WeTTY only looks for its files); this only keeps its status honest.
 start_self() {
+    [ -z "${SEAMLESS_NO_SELF}" ] || return 0   # the uninstall wizard's stop: the package is going away
     wetty_running || return 0
     "${SYNOPKG}" status wetty-exts 2>/dev/null | grep -q '"status":"running"' && return 0
     "${SYNOPKG}" start wetty-exts >/dev/null 2>&1

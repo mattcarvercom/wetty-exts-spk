@@ -3,13 +3,10 @@
     "step_title": "Abrir o terminal sem senha",
     "items": [
       {
-        "desc": "A janela do WeTTY pode abrir seu shell sem pedir a senha novamente, usando o login do DSM que você já tem. O DSM não permite que um pacote altere sozinho o login SSH do DSM, então é preciso uma tarefa no Agendador de Tarefas. Sem ela nada muda: o WeTTY continua pedindo sua senha."
+        "desc": "A janela do WeTTY pode abrir seu shell sem pedir a senha de novo, usando o login do DSM que você já tem. O DSM não permite que um pacote altere sozinho o login SSH do DSM, então são necessárias duas tarefas do Agendador de Tarefas executadas como root, que a última página deste assistente cria. Se você não as criar, nada muda: o WeTTY continua pedindo sua senha."
       },
       {
-        "desc": "<ol><li>Abra <b>Painel de Controle &gt; Agendador de Tarefas</b> e depois <b>Criar &gt; Tarefa Acionada &gt; Script definido pelo usuário</b>.</li><li>Guia <b>Geral</b>: nome <i>WeTTY Extensions</i>, usuário <b>root</b>, evento <b>Inicialização</b>.</li><li>Guia <b>Configurações da tarefa</b>, <i>Executar comando</i>: <code>[ -x /usr/local/lib/wetty-exts/seamless.sh ] || /var/packages/wetty-exts/target/share/seamless.sh install; /usr/local/lib/wetty-exts/seamless.sh start</code></li><li>Salve, selecione a tarefa e clique em <b>Executar</b>. O WeTTY é reiniciado (as janelas do WeTTY abertas são encerradas).</li></ol>"
-      },
-      {
-        "desc": "A tarefa copia um módulo para a pasta /usr/local/lib/wetty-exts (de propriedade do root) e adiciona uma linha ao arquivo /etc/pam.d/sshd do DSM. Senhas e chaves não são afetadas, e a sessão do DSM só é aceita do próprio NAS. O DSM pede sua senha do DSM ao salvar uma tarefa de root; o WeTTY nunca a vê. Se a tarefa for ignorada ou o comando estiver errado, nada quebra: o WeTTY continua pedindo a senha. A documentação do WeTTY Extensions explica como verificar e corrigir."
+        "desc": "A tarefa de inicialização copia um módulo, após verificá-lo, para a pasta /usr/local/lib/wetty-exts, de propriedade do root, e adiciona uma linha ao /etc/pam.d/sshd do DSM. O WeTTY reinicia uma vez (as janelas do WeTTY abertas são fechadas). Senhas e chaves não são afetadas, e a sessão do DSM só é aceita a partir do próprio NAS. O DSM pede sua senha do DSM uma vez, para criar tarefas executadas como root; o WeTTY nunca a vê. Se você criou à mão uma tarefa <i>WeTTY Extensions</i> para uma versão anterior, pode excluí-la em <b>Painel de Controle &gt; Agendador de Tarefas</b>."
       },
       {
         "desc": "Somente se você desativou o login por senha no sshd: o login precisa que o sshd ofereça uma solicitação de senha ao próprio NAS. Execute uma vez como root <code>/usr/local/lib/wetty-exts/sshd-local-password.sh on</code>. Isso permite a autenticação por senha apenas para conexões deste NAS (o sshd do DSM e o do pacote OpenSSH), nunca pela rede; <code>off</code> desfaz. A documentação explica o que é alterado."

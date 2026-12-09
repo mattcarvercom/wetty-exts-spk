@@ -3,7 +3,7 @@
     "step_title": "卸载之前",
     "items": [
       {
-        "desc": "如果您设置了无密码登录，请先在<b>任务计划</b>中删除 <i>WeTTY Extensions</i> 任务，然后以 root 身份运行 <code>/usr/local/lib/wetty-exts/seamless.sh stop</code>。这会从 DSM 的 SSH 登录文件中移除该行并删除副本；WeTTY 会自动恢复为询问密码。 如果您使用过 <i>sshd-local-password.sh</i>，它添加到 sshd 配置中的内容也会被删除。"
+        "desc": "如果您曾为 1.0-6 之前的版本手动创建过 <i>WeTTY Extensions</i> 任务，请在 <b>控制面板 &gt; 任务计划</b> 中将其删除。本套件创建的任务会自动删除：下一页会运行关机任务，它会从 DSM 的 SSH 登录文件中删除该行、删除副本，并删除 <i>sshd-local-password.sh</i> 添加到 sshd 配置中的内容（如果您使用过）。之后 WeTTY 会自动重新询问密码。"
       }
     ]
   }

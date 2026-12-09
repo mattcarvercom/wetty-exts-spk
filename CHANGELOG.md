@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0-6
+
+- The install and upgrade wizards create the root tasks themselves, with SynoCommunity's spksrc framework for scheduled tasks ([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): `wetty-exts-bootup` and `wetty-exts-shutdown`, with the DSM password typed once. The four manual Task Scheduler steps are gone. Untick the box and the next page shows how to create them by hand.
+- Root no longer runs any file from the package folder, not even on the first run. Before, the hand-made task's first run executed `target/share/seamless.sh install`, a file the package user could change. Now each task's command is the script's own text (`wetty-exts-task.sh`), kept by Task Scheduler. It copies the files only if they match the checksums in DSM's root-owned `INFO`, then runs the root-owned copy.
+- Upgrades apply at once: the upgrade wizard updates the tasks and runs the boot-up task, which waits for the new version to be installed.
+- Uninstalling undoes the setup: the uninstall wizard runs the shutdown task (removes the PAM line, the copies and the sshd block of `sshd-local-password.sh`), then deletes both tasks. At a normal NAS shutdown that task changes nothing.
+- The tasks log to `/var/log/packages/wetty-exts.log`.
+- From 1.0-5 or earlier: the hand-made *WeTTY Extensions* task can be deleted. Leaving it does no harm.
+
 ## 1.0-5
 
 Security hardening from a review. None of these could be reached from the network.
