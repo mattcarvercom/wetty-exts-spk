@@ -43,6 +43,15 @@ orig; printf 'Port 22022\n' > "$t/oconf"; "$t/sshdbin" 30 & p=$!; echo $p > "$t/
 out=$(OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/sshdbin" OPENSSH_PIDFILE="$t/opid" run on openssh 2>&1); sleep 0.3
 ! kill -0 $p 2>/dev/null && echo "$out" | grep -q "sshd reloaded" && ok "on: the sshd named in the pid file is reloaded (SIGHUP) when it runs that sshd's binary" || bad "no reload: $out"
 wait $p 2>/dev/null
+# the OpenSSH package moved its pid file (var/sshd.pid -> var/etc/sshd.pid): either place works, and with no pid file the listener is found by its binary
+orig; printf 'Port 22022\n' > "$t/oconf"; "$t/sshdbin" 30 & p=$!; echo $p > "$t/opid2"; sleep 0.2
+out=$(OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/sshdbin" OPENSSH_PIDFILE="$t/missing-old $t/opid2" run on openssh 2>&1); sleep 0.3
+! kill -0 $p 2>/dev/null && echo "$out" | grep -q "sshd reloaded" && ok "on: the pid file may be at either of two places" || bad "second pid file place: $out"
+wait $p 2>/dev/null
+orig; printf 'Port 22022\n' > "$t/oconf"; "$t/sshdbin" 30 & p=$!; sleep 0.2
+out=$(OPENSSH_CONFIG="$t/oconf" OPENSSH_SSHD="$t/sshdbin" OPENSSH_PIDFILE="$t/no-pid-1 $t/no-pid-2" run on openssh 2>&1); sleep 0.3
+! kill -0 $p 2>/dev/null && echo "$out" | grep -q "sshd reloaded" && ok "on: no pid file at all: the listener is found by running the sshd binary" || bad "no pid file: $out"
+wait $p 2>/dev/null
 orig; sh -c 'trap "echo hup > '"$t"'/got" HUP; while :; do sleep 0.1; done' & p=$!; echo $p > "$t/pid"; sleep 0.3
 out=$(run on 2>&1); sleep 0.3
 [ ! -f "$t/got" ] && echo "$out" | grep -q "was not signaled" && ok "on: a pid file naming some other process: it is not signaled, and the reason is printed" || bad "signaled a stranger: $out"

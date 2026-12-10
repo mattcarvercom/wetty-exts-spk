@@ -18,7 +18,8 @@
 # the old one it is checked: for DSM's sshd with DSM's own "sshd -t" (root-owned, part of DSM); for the OpenSSH package's sshd
 # by checking that the only difference is our block, at the very end (that package's sshd binary belongs to its package user,
 # and this script, run as root, does not run it). The old file is kept next to it as <file>.wetty-exts.bak, and sshd is only
-# reloaded (running sessions, yours included, stay connected), and only when the process in its pid file really is that sshd.
+# reloaded (running sessions, yours included, stay connected), and only when the process really is that sshd (found by its pid
+# file, or, for the OpenSSH package whose pid file has moved between versions, by running that sshd's binary).
 # The owner and mode of the file are kept.
 # DSM changes its sshd_config in place when you save the SSH settings in Control Panel (it adds or edits single lines), so the
 # block stays; a DSM update that puts back the default file would remove it: run "on" again.
@@ -38,7 +39,8 @@ set_target() {
         CONF="${SSHD_CONFIG:-/etc/ssh/sshd_config}"; SSHD="${SSHD_BIN:-/usr/bin/sshd}"; PIDFILE="${SSHD_PIDFILE:-/run/sshd.pid}" ;;
     openssh)
         CONF="${OPENSSH_CONFIG:-${OPENSSH_VAR}/etc/sshd_config}"; SSHD="${OPENSSH_SSHD:-/var/packages/openssh/target/sbin/sshd}"
-        PIDFILE="${OPENSSH_PIDFILE:-${OPENSSH_VAR}/sshd.pid}" ;;
+        # the pid file is in etc/ since the package starts sshd from its scheduled task, and was in var/ before: try both
+        PIDFILE="${OPENSSH_PIDFILE:-${OPENSSH_VAR}/etc/sshd.pid ${OPENSSH_VAR}/sshd.pid}" ;;
     esac
 }
 target_exists() { set_target "$1"; [ -f "${CONF}" ]; }
@@ -60,15 +62,28 @@ only_our_block() {
     esac
 }
 
-# SIGHUP makes sshd re-read its configuration. Only to the process the pid file names, and only when that process is running
-# this sshd's binary: the OpenSSH package's pid file is in a folder its package user can write.
+# SIGHUP makes sshd re-read its configuration. Only to a process running this sshd's binary: the OpenSSH package's pid file is in
+# a folder its package user can write, so a pid from it is only believed after its /proc/<pid>/exe is checked. If no pid file
+# names a running sshd of ours (a pid file that moved, or is gone), the listener is looked for by its binary: only the listener
+# runs sbin/sshd (the per-connection processes are sshd-session).
 reload() {
-    pid="$(cat "${PIDFILE}" 2>/dev/null)"
-    case "${pid}" in ''|*[!0-9]*) pid="" ;; esac
-    if [ -z "${pid}" ] || ! kill -0 "${pid}" 2>/dev/null; then echo "  sshd is not running: it will use the change when it starts"; return 0; fi
-    exe="$(readlink "/proc/${pid}/exe" 2>/dev/null)"; want="$(readlink -f "${SSHD}" 2>/dev/null)"
-    if [ -n "${exe}" ] && [ "${exe}" = "${want}" ]; then kill -HUP "${pid}"; echo "  sshd reloaded"
-    else echo "  process ${pid} (from ${PIDFILE}) is not ${SSHD}, so it was not signaled: restart that sshd to use the change"; fi
+    want="$(readlink -f "${SSHD}" 2>/dev/null)"; pid=""; other=""
+    for f in ${PIDFILE}; do
+        c="$(cat "${f}" 2>/dev/null)"
+        case "${c}" in ''|*[!0-9]*) continue ;; esac
+        kill -0 "${c}" 2>/dev/null || continue
+        exe="$(readlink "/proc/${c}/exe" 2>/dev/null)"
+        if [ -n "${exe}" ] && [ "${exe}" = "${want}" ]; then pid="${c}"; break; fi
+        other="${c} (from ${f})"
+    done
+    if [ -z "${pid}" ] && [ -z "${other}" ] && [ -n "${want}" ]; then
+        for d in /proc/[0-9]*; do
+            [ "$(readlink "${d}/exe" 2>/dev/null)" = "${want}" ] && { pid="${d#/proc/}"; break; }
+        done
+    fi
+    if [ -n "${pid}" ]; then kill -HUP "${pid}"; echo "  sshd reloaded"
+    elif [ -n "${other}" ]; then echo "  process ${other} is not ${SSHD}, so it was not signaled: restart that sshd to use the change"
+    else echo "  sshd is not running: it will use the change when it starts"; fi
 }
 
 apply() { # $1 = the new file, $2 = on|off; check it, keep the old one, replace, reload
