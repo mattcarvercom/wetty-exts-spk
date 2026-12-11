@@ -1,6 +1,6 @@
 SPK_NAME = wetty-exts
 SPK_VERS = 1.0
-SPK_REV = 6
+SPK_REV = 7
 SPK_ICON = src/wetty-exts.png
 
 # The PAM module and the sshpass stand-in are built from src/ by cross/wetty-exts (recipe/seed-source.sh packs them);
@@ -29,7 +29,7 @@ DESCRIPTION_RUS = Необязательные расширения для па�
 DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. El asistente de instalación crea las dos tareas del Programador de tareas necesarias, pidiendo su contraseña de DSM una vez. Requiere WeTTY 4.2.1-3 o posterior.
 HOMEPAGE = https://github.com/mattcarvercom/wetty-exts-spk
 LICENSE = MIT
-CHANGELOG = "The install and upgrade wizards now create the root tasks themselves with one DSM password, and the uninstall wizard undoes the setup and deletes them. Root no longer runs any file from the package folder. A task made by hand for an earlier version is deleted if its command is unchanged. WeTTY is no longer restarted at every boot when its sshd cannot take the DSM session."
+CHANGELOG = "Works with the newer SynoCommunity OpenSSH package, whose sshd keeps its pid file in a different place: the password block for the local sign-in is now applied and sshd reloaded again (before it was written but sshd kept the old configuration until it restarted)."
 
 # No service: the work is done by two root Task Scheduler tasks (DSM 7 does not let a package run anything as root), and by WeTTY
 # itself, which looks for this package when it starts.

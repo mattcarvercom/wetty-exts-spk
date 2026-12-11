@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0-7
+
+- `sshd-local-password.sh` finds the OpenSSH package's sshd again. The newer package keeps its pid file in `var/etc/sshd.pid` (it was `var/sshd.pid`); the script now tries both and, when neither names a running sshd, finds the listener by its binary. Before, it wrote the block but said "sshd is not running" and did not reload, so the local password sign-in kept failing until sshd was restarted by hand. The reload never ends open sessions.
+
 ## 1.0-6
 
 - The install and upgrade wizards create the root tasks themselves, with SynoCommunity's spksrc framework for scheduled tasks ([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): `wetty-exts-bootup` and `wetty-exts-shutdown`, with the DSM password typed once. The four manual Task Scheduler steps are gone. Untick the box and the next page shows how to create them by hand.
