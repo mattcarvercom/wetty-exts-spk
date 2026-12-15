@@ -1,6 +1,6 @@
-SPK_NAME = wetty-exts
+SPK_NAME = wetty-exts-edge
 SPK_VERS = 1.0
-SPK_REV = 7
+SPK_REV = 1
 SPK_ICON = src/wetty-exts.png
 
 # The PAM module and the sshpass stand-in are built from src/ by cross/wetty-exts (recipe/seed-source.sh packs them);
@@ -12,13 +12,14 @@ REQUIRED_MIN_DSM = 7.2
 UNSUPPORTED_ARCHS = $(filter-out $(ARMv7_ARCHS),$(32bit_ARCHS))
 UNSUPPORTED_ARCHS_REASON := no Node.js_v22 build for these archs, so no WeTTY
 
-# The first WeTTY with the proof socket and the stand-in detection (no inline comment after the value: it ends up in INFO)
-SPK_DEPENDS = "wetty>=4.2.1-3"
+# WeTTY Edge is the WeTTY with the proof socket and the stand-in detection (no inline comment after the value: it ends up in INFO)
+SPK_DEPENDS = "wetty-edge>=4.2.1-1"
+SPK_CONFLICT = "wetty-exts"
 
 MAINTAINER = @mattcarvercom
 MAINTAINER_URL = https://github.com/mattcarvercom
-DISPLAY_NAME = WeTTY Extensions
-DESCRIPTION = Optional extras for the WeTTY package. Password-less sign-in: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again. The install wizard creates the two Task Scheduler tasks it needs, asking for your DSM password once. Needs WeTTY 4.2.1-3 or newer.
+DISPLAY_NAME = WeTTY Extensions Edge
+DESCRIPTION = Optional extras for the WeTTY Edge package (wetty-edge). It replaces the earlier WeTTY Extensions: install only one of them. Password-less sign-in: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again. The install wizard creates the two Task Scheduler tasks it needs, asking for your DSM password once. Needs WeTTY Edge (wetty-edge).
 DESCRIPTION_CHS = WeTTY 套件的可选扩展。无密码登录：WeTTY 窗口使用您已有的 DSM 会话直接打开 shell，无需再次输入密码。安装向导会创建所需的两个任务计划任务，只需输入一次 DSM 密码。需要 WeTTY 4.2.1-3 或更高版本。
 DESCRIPTION_FRE = Extensions facultatives pour le paquet WeTTY. Connexion sans mot de passe : la fenêtre WeTTY ouvre votre shell avec la session DSM déjà ouverte, sans redemander le mot de passe. L’assistant d’installation crée les deux tâches du Planificateur de tâches nécessaires, en demandant une fois votre mot de passe DSM. Nécessite WeTTY 4.2.1-3 ou plus récent.
 DESCRIPTION_GER = Optionale Erweiterungen für das WeTTY-Paket. Anmeldung ohne Passwort: Das WeTTY-Fenster öffnet Ihre Shell mit der bestehenden DSM-Sitzung, ohne erneut nach dem Passwort zu fragen. Der Installationsassistent erstellt die zwei benötigten Aufgaben im Aufgabenplaner, dabei fragt er einmal nach Ihrem DSM-Passwort. Erfordert WeTTY 4.2.1-3 oder neuer.
@@ -29,7 +30,7 @@ DESCRIPTION_RUS = Необязательные расширения для па�
 DESCRIPTION_SPN = Extensiones opcionales para el paquete WeTTY. Inicio de sesión sin contraseña: la ventana de WeTTY abre su shell con la sesión de DSM que ya tiene, sin volver a pedir la contraseña. El asistente de instalación crea las dos tareas del Programador de tareas necesarias, pidiendo su contraseña de DSM una vez. Requiere WeTTY 4.2.1-3 o posterior.
 HOMEPAGE = https://github.com/mattcarvercom/wetty-exts-spk
 LICENSE = MIT
-CHANGELOG = "Works with the newer SynoCommunity OpenSSH package, whose sshd keeps its pid file in a different place: the password block for the local sign-in is now applied and sshd reloaded again (before it was written but sshd kept the old configuration until it restarted)."
+CHANGELOG = "First edge release, as the package wetty-exts-edge: password-less sign-in for WeTTY Edge, working with DSM's sshd and with the SynoCommunity OpenSSH package (its pid file is found in either place when the local password block is applied)."
 
 # No service: the work is done by two root Task Scheduler tasks (DSM 7 does not let a package run anything as root), and by WeTTY
 # itself, which looks for this package when it starts.

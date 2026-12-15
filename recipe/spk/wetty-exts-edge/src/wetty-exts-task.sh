@@ -9,7 +9,7 @@
 # each only if the copy matches the SHA-256 that DSM's own root-owned INFO lists for it, then runs the root-owned seamless.sh start
 # (puts the PAM line in place, restarts WeTTY when it needs to). Nothing in the package folder is ever executed by root.
 # stop runs the root-owned seamless.sh stop (takes the PAM line out, deletes the copies) only when the package is being uninstalled:
-# it waits, detached, for the uninstall to remove /var/packages/wetty-exts. At a NAS shutdown the package stays, the wait ends with
+# it waits, detached, for the uninstall to remove /var/packages/wetty-exts-edge. At a NAS shutdown the package stays, the wait ends with
 # the shutdown and nothing changes, so the PAM file is not rewritten twice per reboot. (DSM runs shutdown tasks while systemd still
 # reports the system as running, so systemd cannot tell the two apart.)
 # Both also delete the boot-up task that versions before 1.0-6 had the administrator create by hand, if its command is exactly the
@@ -17,9 +17,9 @@
 #
 # Written for /bin/sh, without a percent sign anywhere: DSM refuses one in a task command.
 
-PKG="${WETTY_EXTS_PKG:-/var/packages/wetty-exts}"
+PKG="${WETTY_EXTS_PKG:-/var/packages/wetty-exts-edge}"
 ROOT_DIR="${SEAMLESS_ROOT_DIR:-/usr/local/lib/wetty-exts}"
-LOG="${WETTY_EXTS_TASK_LOG:-/var/log/packages/wetty-exts.log}"
+LOG="${WETTY_EXTS_TASK_LOG:-/var/log/packages/wetty-exts-edge.log}"
 LOCK="${WETTY_EXTS_TASK_LOCK:-/run/wetty-exts-task.lock}"
 SYNOWEBAPI="${SYNOWEBAPI:-/usr/syno/bin/synowebapi}"
 JQ="${JQ:-jq}"
@@ -37,7 +37,7 @@ IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
 
 log() { mkdir -p "$(dirname "${LOG}")" 2>/dev/null; echo "$(date) wetty-exts task: $*" >> "${LOG}"; }
 
-wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"running"'; }
+wetty_running() { "${SYNOPKG}" status wetty-edge 2>/dev/null | grep -q '"status":"running"'; }
 package_version() { sed -n 's/^version="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
 info_sums() { sed -n 's/^wetty_exts_sha256="\(.*\)"$/\1/p' "${PKG}/INFO" 2>/dev/null | head -n 1; }
 installed_version() { cat "${ROOT_DIR}/VERSION" 2>/dev/null; }

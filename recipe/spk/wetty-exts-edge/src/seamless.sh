@@ -20,8 +20,8 @@
 #   seamless.sh status        0 when the line is in place
 
 ROOT_DIR="${SEAMLESS_ROOT_DIR:-/usr/local/lib/wetty-exts}"
-PKG="${WETTY_EXTS_PKG:-/var/packages/wetty-exts}"   # this package: the files to copy, its root-owned INFO, its var folder
-WETTY_PKG="${WETTY_PKG:-/var/packages/wetty}"       # the WeTTY package: only its ssh-target file is read, and it is restarted
+PKG="${WETTY_EXTS_PKG:-/var/packages/wetty-exts-edge}"   # this package: the files to copy, its root-owned INFO, its var folder
+WETTY_PKG="${WETTY_PKG:-/var/packages/wetty-edge}"       # the WeTTY package: only its ssh-target file is read, and it is restarted
 PKG_VAR="${PKG}/var"
 PAM_MODULE="${ROOT_DIR}/pam_dsm_session.so"
 PAM_FILE="${PAM_SSHD_FILE:-/etc/pam.d/sshd}"
@@ -151,7 +151,7 @@ pam_remove() {
 # WeTTY chooses how it signs in only when it starts (ssh-target: "<port> <dsm|openssh> [seamless]"), so restart it when that
 # changes (only if it is running; open WeTTY windows end, which is the point). $1 = on (want seamless) or off.
 WETTY_TARGET_FILE="${WETTY_TARGET_FILE:-${WETTY_PKG}/var/ssh-target}"
-wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"running"'; }
+wetty_running() { "${SYNOPKG}" status wetty-edge 2>/dev/null | grep -q '"status":"running"'; }
 
 # DSM stops the packages that depend on WeTTY (this one) whenever WeTTY stops, and does not start them again, so Package Center
 # would show this package as stopped after every restart of WeTTY. Start it again, once WeTTY is up. Nothing here depends on
@@ -159,8 +159,8 @@ wetty_running() { "${SYNOPKG}" status wetty 2>/dev/null | grep -q '"status":"run
 start_self() {
     [ -z "${SEAMLESS_NO_SELF}" ] || return 0   # the uninstall wizard's stop: the package is going away
     wetty_running || return 0
-    "${SYNOPKG}" status wetty-exts 2>/dev/null | grep -q '"status":"running"' && return 0
-    "${SYNOPKG}" start wetty-exts >/dev/null 2>&1
+    "${SYNOPKG}" status wetty-exts-edge 2>/dev/null | grep -q '"status":"running"' && return 0
+    "${SYNOPKG}" start wetty-exts-edge >/dev/null 2>&1
 }
 
 # What WeTTY chose the last time this script restarted it to turn the sign-in on (root-owned). When WeTTY still chooses the same
@@ -176,8 +176,8 @@ sync_wetty() {
         echo "WeTTY signs in to an sshd that cannot take the DSM session (${target}): not restarting it again"
         return 0
     fi
-    "${SYNOPKG}" stop wetty >/dev/null 2>&1
-    "${SYNOPKG}" start wetty >/dev/null 2>&1
+    "${SYNOPKG}" stop wetty-edge >/dev/null 2>&1
+    "${SYNOPKG}" start wetty-edge >/dev/null 2>&1
     n=0; while ! wetty_running && [ "${n}" -lt 20 ]; do n=$((n + 1)); sleep 1; done
     [ "$1" = on ] || return 0
     case "$(cat "${WETTY_TARGET_FILE}" 2>/dev/null)" in

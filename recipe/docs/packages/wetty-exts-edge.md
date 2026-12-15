@@ -1,15 +1,18 @@
-# WeTTY Extensions
+# WeTTY Extensions Edge
+
+!!! note "Edge build"
+    This is the edge build (package `wetty-exts-edge`). It works with WeTTY Edge (`wetty-edge`), not with the SynoCommunity WeTTY, and it replaces the earlier WeTTY Extensions: install only one of them.
 
 Optional extras for the [WeTTY](https://github.com/mattcarvercom/wetty-spk) package. This first release adds **password-less sign-in**: the WeTTY window opens your shell with the DSM session you already have, without asking for your password again.
 
 !!! note "Package Information"
     - **Maintainer**: @mattcarvercom
     - **License**: MIT
-    - **Needs**: the WeTTY package, version 4.2.1-3 or newer, and DSM 7.2 or newer
+    - **Needs**: WeTTY Edge (`wetty-edge`) and DSM 7.2 or newer
 
 ## Requirements
 
-- The [WeTTY](https://github.com/mattcarvercom/wetty-spk) package (4.2.1-3 or newer) and DSM's SSH service (or the OpenSSH package's sshd, see below).
+- The [WeTTY Edge](https://github.com/mattcarvercom/wetty-spk) package (`wetty-edge`) and DSM's SSH service (or the OpenSSH package's sshd, see below).
 - An administrator, who types their DSM password once in the install wizard so it can create two Task Scheduler tasks run by root.
 - Why a separate package: it adds a PAM module that DSM's SSH server loads as root, and root tasks. Keeping that apart from the
   WeTTY package lets you leave it out; WeTTY itself is the same with or without it.
@@ -48,7 +51,7 @@ Scheduler, so nothing in the package folder is run by root.
 
 **Without the wizard.** Untick its box (or if DSM refuses), and the next page shows each task's name, event and a one-line
 command to paste into **Control Panel > Task Scheduler > Create > Triggered Task > User-defined script**, user **root**. That
-command checks the SHA-256 of the root-owned copy of the script in `/var/packages/wetty-exts/scripts/` before it runs it. Save,
+command checks the SHA-256 of the root-owned copy of the script in `/var/packages/wetty-exts-edge/scripts/` before it runs it. Save,
 then **Run** the boot-up task. The same steps, and commands to run over SSH, are in *Manual setup and commands* below.
 
 **Upgrading from 1.0-5 or earlier:** the boot-up task you created by hand is no longer needed. The boot-up task deletes it, under
@@ -118,7 +121,7 @@ browser --HTTPS--> DSM nginx --> WeTTY gate --> WeTTY --> sshpass stand-in --> s
 
 - The gate already checks, with DSM's own `authenticate.cgi`, that the window belongs to a signed-in DSM user. With the setup it
   also keeps the cookies and token of that session.
-- WeTTY (4.2.1-3 or newer) signs in with `sshpass -p <password> ssh ...` when this package is set up, and puts this package's
+- WeTTY Edge signs in with `sshpass -p <password> ssh ...` when this package is set up, and puts this package's
   `bin` folder first in its PATH, where a small stand-in for `sshpass` is. It ignores the password and, at the password prompt,
   asks the gate, over a private socket only WeTTY's package user can use, for
   the proof of the session of **the user named in the prompt**. The gate answers only when that user has a DSM session that
@@ -156,7 +159,7 @@ and every login works as before; the module copy stays in `/usr/local/lib/wetty-
 
 Everything the wizard's tasks do can also be done by hand, at any time: when the wizard's step was skipped, when you prefer
 your own tasks, or after a change on the NAS such as installing the OpenSSH package later (next section). The two scripts are
-in `/var/packages/wetty-exts/scripts/`, which DSM installs owned by root, so root runs nothing the package user can change.
+in `/var/packages/wetty-exts-edge/scripts/`, which DSM installs owned by root, so root runs nothing the package user can change.
 
 ### Commands (as root)
 
@@ -164,7 +167,7 @@ SSH in to the NAS, then `sudo -i`:
 
 | Command | What it does |
 |---|---|
-| `sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start` | Sets the sign-in up, or applies it again: checks and copies the files, puts the PAM line in place, restarts WeTTY when it needs to and starts WeTTY Extensions again. It goes on in the background; its result is in `/var/log/packages/wetty-exts.log`. |
+| `sh /var/packages/wetty-exts-edge/scripts/scheduled_task_bootup start` | Sets the sign-in up, or applies it again: checks and copies the files, puts the PAM line in place, restarts WeTTY when it needs to and starts WeTTY Extensions again. It goes on in the background; its result is in `/var/log/packages/wetty-exts.log`. |
 | `/usr/local/lib/wetty-exts/seamless.sh stop` | Undoes it without uninstalling: removes the PAM line, the copies and the block of `sshd-local-password.sh`, and restarts WeTTY so it asks for the password again. Disable `wetty-exts-bootup` in Task Scheduler too, or it puts everything back at the next boot. (The shutdown script undoes the setup only once an uninstall has removed the package; run by hand while the package is installed, it waits two minutes and changes nothing.) |
 | `/usr/local/lib/wetty-exts/seamless.sh status` | Prints *in place* or *not in place*. |
 | `/usr/local/lib/wetty-exts/sshd-local-password.sh on` (`off`, `status`; `dsm` or `openssh` to pick one sshd) | Allows password authentication from the NAS itself only, see *If password login is switched off in sshd*. |
@@ -177,12 +180,12 @@ SSH in to the NAS, then `sudo -i`:
 3. **Task Settings** tab, *Run command* (one line):
 
     ```
-    /bin/sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
+    /bin/sh /var/packages/wetty-exts-edge/scripts/scheduled_task_bootup start
     ```
 
 4. Save (DSM asks for your DSM password, as for any root task), then select the task and click **Run**.
 5. Optional, so that uninstalling undoes the setup: a second task named `wetty-exts-shutdown`, user **root**, event
-   **Shutdown**, command `/bin/sh /var/packages/wetty-exts/scripts/scheduled_task_shutdown stop`. At a normal shutdown it changes
+   **Shutdown**, command `/bin/sh /var/packages/wetty-exts-edge/scripts/scheduled_task_shutdown stop`. At a normal shutdown it changes
    nothing.
 
 With these exact names the upgrade wizard updates the tasks and the uninstall wizard runs the shutdown one and deletes them, as
@@ -212,7 +215,7 @@ Package Center (DSM stops WeTTY Extensions together with WeTTY), then run the bo
 WeTTY Extensions again:
 
 ```
-sh /var/packages/wetty-exts/scripts/scheduled_task_bootup start
+sh /var/packages/wetty-exts-edge/scripts/scheduled_task_bootup start
 ```
 
 (or select `wetty-exts-bootup` in Task Scheduler and click **Run**), then step 4.
@@ -226,7 +229,7 @@ for your password there.
 - **Still asked for a password after the setup:** check `/var/packages/wetty/var/ssh-target`: it should end in `seamless`. If not, is the line in `/etc/pam.d/sshd` (`grep pam_dsm_session /etc/pam.d/sshd`)? Select `wetty-exts-bootup` in Task Scheduler and click Run, then read `/var/log/packages/wetty-exts.log`. After a DSM update that replaced the file, the task puts the line back at the next boot. WeTTY chooses how it signs in only when it starts, so the task restarts it when this changes. With the OpenSSH package only, see below.
 - **The package installs but nothing changes:** it does nothing until the boot-up task has run once (the wizard runs it when it creates it). See *If the setup was forgotten, mangled or missed*.
 - **Package Center shows WeTTY Extensions as stopped:** DSM stops a package when the package it depends on (WeTTY) stops, and does not start it again. The sign-in does not depend on this package running, only on its files. The boot-up task starts it again: select `wetty-exts-bootup` and click Run (it also does this at every boot).
-- **WeTTY is older than 4.2.1-3:** this package depends on WeTTY 4.2.1-3 or newer and refuses to install otherwise; update WeTTY first.
+- **WeTTY Edge is not installed:** this package depends on `wetty-edge` and refuses to install without it. The SynoCommunity WeTTY does not work with it.
 
 ## If password login is switched off in sshd
 

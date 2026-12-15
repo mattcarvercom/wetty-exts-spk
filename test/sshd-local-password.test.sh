@@ -2,7 +2,7 @@
 # Tests for sshd-local-password.sh: a fake sshd_config, a fake sshd that rejects a marked file, and (when this machine has
 # one) the real sshd checking the result with -t.
 here=$(cd "$(dirname "$0")" && pwd)
-S="$here/../recipe/spk/wetty-exts/src/sshd-local-password.sh"
+S="$here/../recipe/spk/wetty-exts-edge/src/sshd-local-password.sh"
 t=$(mktemp -d) || exit 1
 trap 'rm -rf "$t"' EXIT
 fail=0

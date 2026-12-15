@@ -1,6 +1,8 @@
 <p align="center"><img src="icon.svg" width="96" alt="WeTTY Extensions icon"></p>
 
-# WeTTY Extensions for DSM
+# WeTTY Extensions Edge for DSM
+
+> **This is the edge build** (package `wetty-exts-edge`). It works with [WeTTY Edge](https://github.com/mattcarvercom/wetty-spk) (`wetty-edge`), not with the SynoCommunity WeTTY, and it replaces the earlier WeTTY Extensions: install only one of them.
 
 > **Install from the package source:** [mattcarvercom.github.io/packages](https://mattcarvercom.github.io/packages/) has the setup steps and every package, with update notices in Package Center.
 
@@ -11,7 +13,7 @@ It is a separate package on purpose. It adds a PAM module that DSM's SSH server 
 ## Requirements
 
 - DSM 7.2 or newer (x64, aarch64, armv7; the same CPUs as WeTTY).
-- The WeTTY package, **4.2.1-3 or newer** (Package Center installs the dependency check for you; install WeTTY from the same package source).
+- **WeTTY Edge** (`wetty-edge`), from the same package source. Package Center checks this dependency for you.
 - DSM's SSH service enabled, with password login on. WeTTY types the session proof at ssh's password prompt, so sshd must offer password authentication to the local connection. If password login is off in sshd, nothing breaks: WeTTY asks for your password or key as before. To keep it off for everyone else and allow it only from the NAS itself, run `/usr/local/lib/wetty-exts/sshd-local-password.sh on` as root, for DSM's sshd and the OpenSSH package's ([details](recipe/docs/packages/wetty-exts.md#if-password-login-is-switched-off-in-sshd)).
 
 ## OpenSSH package
@@ -20,7 +22,7 @@ Works with DSM's own SSH service today. For the SynoCommunity OpenSSH package's 
 
 ## Install and set up
 
-1. Install **WeTTY Extensions** from Package Center (or download the `.spk` from [Releases](https://github.com/mattcarvercom/wetty-exts-spk/releases) for Manual Install).
+1. Install **WeTTY Extensions Edge** from Package Center (or download the `.spk` from [Releases](https://github.com/mattcarvercom/wetty-exts-spk/releases) for Manual Install).
 2. DSM does not let a package run anything as root or change DSM's own files, and `/etc/pam.d/sshd` is one of them. So the last page of the install wizard creates two **Task Scheduler** tasks run by root, `wetty-exts-bootup` and `wetty-exts-shutdown`. Type your DSM password there once, as DSM asks for any root task. The wizard runs the boot-up task right away; WeTTY restarts once and from then on opens your shell without a password prompt.
 
 The tasks are made with SynoCommunity's spksrc framework ([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): each task's command is the script's own text, kept by Task Scheduler, so root never runs a file from the package folder. The password goes only to DSM. Untick the box and the next page shows how to create the tasks by hand. Upgrades update the tasks and apply the new version at once. Something went wrong? [The documentation](recipe/docs/packages/wetty-exts.md#if-the-setup-was-forgotten-mangled-or-missed) has the checks. Every failure is harmless: WeTTY just asks for the password.

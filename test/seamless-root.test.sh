@@ -1,9 +1,9 @@
 #!/bin/bash
-# Tests for recipe/spk/wetty-exts/src/seamless.sh (the root script of the WeTTY Extensions package) against fakes:
+# Tests for recipe/spk/wetty-exts-edge/src/seamless.sh (the root script of the WeTTY Extensions package) against fakes:
 # no NAS, no root needed. Run from anywhere:   bash test/seamless-root.test.sh
 here=$(cd "$(dirname "$0")" && pwd)
-SCRIPT="$here/../recipe/spk/wetty-exts/src/seamless.sh"
-SSHDPW="$here/../recipe/spk/wetty-exts/src/sshd-local-password.sh"
+SCRIPT="$here/../recipe/spk/wetty-exts-edge/src/seamless.sh"
+SSHDPW="$here/../recipe/spk/wetty-exts-edge/src/sshd-local-password.sh"
 DSM_PAM="$here/fixture-dsm-sshd.pam"      # DSM 7.4's /etc/pam.d/sshd as it ships
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 fail=0
@@ -25,7 +25,7 @@ d=$(dirname "$0"); echo "$1 $2" >> "$d/calls"
 case "$1" in
 status) [ -f "$d/state/$2" ] && echo '{"status":"running"}' || echo '{"status":"stop"}' ;;
 start) : > "$d/state/$2" ;;
-stop) rm -f "$d/state/$2"; [ "$2" = wetty ] && rm -f "$d/state/wetty-exts" ;;   # DSM stops what depends on WeTTY
+stop) rm -f "$d/state/$2"; [ "$2" = wetty-edge ] && rm -f "$d/state/wetty-exts-edge" ;;   # DSM stops what depends on WeTTY
 esac
 SH
     chmod +x "$r/synopkg"; : > "$r/calls"
@@ -57,7 +57,7 @@ mkroot; rm "$r/pkg/target/lib/security/pam_dsm_session.so"; out=$(ctl_from pkg i
 [ $rc -ne 0 ] && echo "$out" | grep -q "missing" && [ ! -f "$rd/seamless.sh" ] && ok "install: a missing module is an error, nothing half-copied as a script" || bad "install: missing source: rc=$rc $out"
 
 # ---- start: the PAM line ---------------------------------------------------------------------------------------------------
-mkroot; : > "$r/state/wetty"; boot >/dev/null 2>&1; rc=$?
+mkroot; : > "$r/state/wetty-edge"; boot >/dev/null 2>&1; rc=$?
 [ $rc -eq 0 ] && [ "$(ours)" = 1 ] && ok "start (boot command, nothing installed yet): bootstraps, then adds exactly one line to the PAM file" || bad "start: rc=$rc lines=$(ours)"
 line=$(grep pam_dsm_session "$r/pam_sshd")
 case "$line" in "-auth "*"[success=5 default=ignore]"*"$rd/pam_dsm_session.so") ok "start: '-auth' (a missing module is ignored), success jump of 5 rules, the root-owned module path" ;; *) bad "start: the line is: $line" ;; esac
@@ -70,14 +70,14 @@ cmp -s "$r/pkg/var/pam-sshd.orig" "$DSM_PAM" && ok "start: a backup of DSM's ori
 [ "$(stat -c %a "$r/pam_sshd")" = 644 ] && ok "start: the file keeps its mode" || bad "start: mode $(stat -c %a "$r/pam_sshd")"
 [ -z "$(ls "$r"/*.wetty.* "$r/pkg/var"/.pam-sshd.orig.* 2>/dev/null)" ] && [ -z "$(ls -A "$t/tmp")" ] && ok "start: no temporary files left" || bad "start: leftovers"
 [ "$(ls -A "$r/pkg/var")" = "pam-sshd.orig" ] && ok "start: nothing but the backup is written to the package's var folder (the package user can write there)" || bad "start: var folder has $(ls -A "$r/pkg/var" | tr '\n' ' ')"
-[ "$(calls stop wetty)" = 1 ] && [ "$(calls start wetty)" = 1 ] && ok "start: WeTTY is restarted so it signs in without a password" || bad "start: WeTTY not restarted (stop $(calls stop wetty) start $(calls start wetty))"
-[ -f "$r/state/wetty-exts" ] && ok "start: this package is started again after the restart (DSM stops what depends on WeTTY)" || bad "start: this package left stopped"
+[ "$(calls stop wetty-edge)" = 1 ] && [ "$(calls start wetty-edge)" = 1 ] && ok "start: WeTTY is restarted so it signs in without a password" || bad "start: WeTTY not restarted (stop $(calls stop wetty-edge) start $(calls start wetty-edge))"
+[ -f "$r/state/wetty-exts-edge" ] && ok "start: this package is started again after the restart (DSM stops what depends on WeTTY)" || bad "start: this package left stopped"
 
 echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; cp "$r/pam_sshd" "$r/before"; boot >/dev/null 2>&1
 cmp -s "$r/before" "$r/pam_sshd" && ok "start again: the file is untouched (idempotent)" || bad "start again: file changed"
-[ "$(calls stop wetty)" = 0 ] && ok "start again: WeTTY already password-less: not restarted" || bad "start again: needless restart"
-rm -f "$r/state/wetty-exts"; : > "$r/calls"; boot >/dev/null 2>&1
-[ -f "$r/state/wetty-exts" ] && [ "$(calls stop wetty)" = 0 ] && ok "start again: a stopped package is started, without restarting WeTTY" || bad "start again: not started"
+[ "$(calls stop wetty-edge)" = 0 ] && ok "start again: WeTTY already password-less: not restarted" || bad "start again: needless restart"
+rm -f "$r/state/wetty-exts-edge"; : > "$r/calls"; boot >/dev/null 2>&1
+[ -f "$r/state/wetty-exts-edge" ] && [ "$(calls stop wetty-edge)" = 0 ] && ok "start again: a stopped package is started, without restarting WeTTY" || bad "start again: not started"
 
 # a DSM update replaces the file: the next boot puts the line back; a line with another path is replaced, not duplicated
 cp "$DSM_PAM" "$r/pam_sshd"; boot >/dev/null 2>&1; [ "$(ours)" = 1 ] && ok "start after a DSM update that replaced the file: the line is back" || bad "start after update"
@@ -132,32 +132,22 @@ mkroot; sed -i '/^wetty_exts_sha256=/d' "$r/pkg/INFO"; out=$(ctl_from pkg instal
 [ $rc -ne 0 ] && echo "$out" | grep -q "lists no checksums" && [ ! -e "$rd/pam_dsm_session.so" ] && ok "checksums: an INFO without checksums: refused, nothing copied" || bad "checksums: no sums: rc=$rc $out"
 
 # ---- stop and status ----------------------------------------------------------------------------------------------------------
-mkroot; : > "$r/state/wetty"; boot >/dev/null 2>&1; echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; ctl stop >/dev/null 2>&1
+mkroot; : > "$r/state/wetty-edge"; boot >/dev/null 2>&1; echo "22 dsm seamless" > "$r/pkg/var/ssh-target"; : > "$r/calls"; ctl stop >/dev/null 2>&1
 cmp -s "$r/pam_sshd" "$DSM_PAM" && ok "stop: DSM's PAM file is exactly as it was" || bad "stop: not restored"
 [ ! -e "$rd" ] && ok "stop: the root-owned copies and their folder are gone" || bad "stop: $rd left: $(ls "$rd")"
-[ "$(calls stop wetty)" = 1 ] && [ "$(calls start wetty)" = 1 ] && ok "stop: WeTTY restarted to ask for passwords again" || bad "stop: calls $(tr '\n' ',' < "$r/calls")"
+[ "$(calls stop wetty-edge)" = 1 ] && [ "$(calls start wetty-edge)" = 1 ] && ok "stop: WeTTY restarted to ask for passwords again" || bad "stop: calls $(tr '\n' ',' < "$r/calls")"
 boot >/dev/null 2>&1; [ "$(ours)" = 1 ] && ok "after stop, the task command bootstraps again (the task still exists until deleted)" || bad "after stop: not back"
-mkroot; boot >/dev/null 2>&1; : > "$r/calls"; echo "22 dsm" > "$r/pkg/var/ssh-target"; ctl stop >/dev/null 2>&1; [ "$(calls stop wetty)" = 0 ] && ok "stop: WeTTY not running or not password-less: left alone" || bad "stop: needless restart"
+mkroot; boot >/dev/null 2>&1; : > "$r/calls"; echo "22 dsm" > "$r/pkg/var/ssh-target"; ctl stop >/dev/null 2>&1; [ "$(calls stop wetty-edge)" = 0 ] && ok "stop: WeTTY not running or not password-less: left alone" || bad "stop: needless restart"
 mkroot; boot >/dev/null 2>&1; ctl status >/dev/null 2>&1; [ $? -eq 0 ] && ok "status: 0 when in place" || bad "status in place"
 ctl stop >/dev/null 2>&1; ctl_from pkg status >/dev/null 2>&1; [ $? -eq 3 ] && ok "status: 3 when not in place" || bad "status not in place"
 out=$(mkroot; boot >/dev/null 2>&1; ctl bogus 2>&1); echo "$out" | grep -q usage && ok "unknown command gives usage" || bad "usage: $out"
 out=$(WETTY_SEAMLESS_TEST= sh "$SCRIPT" start 2>&1); [ "$(id -u)" = 0 ] || { echo "$out" | grep -q "must run as root" && ok "refuses to run as a normal user" || bad "ran as a normal user"; }
 mkroot; boot >/dev/null 2>&1
-[ ! -f "$r/state/wetty-exts" ] && [ "$(calls start wetty-exts)" = 0 ] && ok "start: WeTTY not running: nothing is started" || bad "start: started something while WeTTY is stopped"
+[ ! -f "$r/state/wetty-exts-edge" ] && [ "$(calls start wetty-exts-edge)" = 0 ] && ok "start: WeTTY not running: nothing is started" || bad "start: started something while WeTTY is stopped"
 # stop takes the optional sshd block out and removes the helper
 mkroot; boot >/dev/null 2>&1; printf 'Port 22\n' > "$r/sshd_config"
 SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent WETTY_SEAMLESS_TEST=1 sh "$rd/sshd-local-password.sh" on >/dev/null 2>&1
 grep -q "BEGIN WeTTY" "$r/sshd_config" || bad "stop test: block not added"
 SSHD_CONFIG="$r/sshd_config" SSHD_BIN=true SSHD_PIDFILE=/nonexistent ctl stop >/dev/null 2>&1
 ! grep -q "WeTTY Extensions" "$r/sshd_config" && [ ! -e "$rd/sshd-local-password.sh" ] && ok "stop: the sshd_config block and the helper are gone" || bad "stop: sshd block or helper left"
-# an upgrade from the 1.0-2 script, which does not know the sshd helper: the helper must still end up in the root-owned folder
-old=$(git -C "$here" show v1.0-2:recipe/spk/wetty-exts/src/seamless.sh 2>/dev/null)
-if [ -n "$old" ]; then
-    mkroot; boot >/dev/null 2>&1; printf '%s\n' "$old" > "$rd/seamless.sh"; rm -f "$rd/sshd-local-password.sh"
-    echo 'version="4.2.1-5"' > "$r/pkg/INFO"; sign   # the new package version: the old root copy runs first
-    boot >/dev/null 2>&1
-    [ -x "$rd/sshd-local-password.sh" ] && cmp -s "$rd/seamless.sh" "$SCRIPT" && [ "$(cat "$rd/VERSION")" = "4.2.1-5" ] && ok "upgrade from the 1.0-2 script: the new helper reaches the root-owned folder" || bad "upgrade from the old script left the helper out"
-else
-    echo "skip upgrade-from-1.0-2 test (no git tag here)"
-fi
 exit $fail
