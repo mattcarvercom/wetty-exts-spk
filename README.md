@@ -23,13 +23,13 @@ Works with DSM's own SSH service today. For the SynoCommunity OpenSSH package's 
 ## Install and set up
 
 1. Install **WeTTY Extensions Edge** from Package Center (or download the `.spk` from [Releases](https://github.com/mattcarvercom/wetty-exts-spk/releases) for Manual Install).
-2. DSM does not let a package run anything as root or change DSM's own files, and `/etc/pam.d/sshd` is one of them. So the last page of the install wizard creates two **Task Scheduler** tasks run by root, `wetty-exts-bootup` and `wetty-exts-shutdown`. Type your DSM password there once, as DSM asks for any root task. The wizard runs the boot-up task right away; WeTTY restarts once and from then on opens your shell without a password prompt.
+2. DSM does not let a package run anything as root or change DSM's own files, and `/etc/pam.d/sshd` is one of them. So the last page of the install wizard creates two **Task Scheduler** tasks run by root, `wetty-exts-edge-bootup` and `wetty-exts-edge-shutdown`. Type your DSM password there once, as DSM asks for any root task. The wizard runs the boot-up task right away; WeTTY restarts once and from then on opens your shell without a password prompt.
 
 The tasks are made with SynoCommunity's spksrc framework ([#7899](https://github.com/SynoCommunity/spksrc/pull/7899)): each task's command is the script's own text, kept by Task Scheduler, so root never runs a file from the package folder. The password goes only to DSM. Untick the box and the next page shows how to create the tasks by hand. Upgrades update the tasks and apply the new version at once. Something went wrong? [The documentation](recipe/docs/packages/wetty-exts.md#if-the-setup-was-forgotten-mangled-or-missed) has the checks. Every failure is harmless: WeTTY just asks for the password.
 
 Prefer to do it by hand, or installed the OpenSSH package after this one? The documentation has [the commands and manual steps](recipe/docs/packages/wetty-exts.md#manual-setup-and-commands) and [what to run after installing OpenSSH](recipe/docs/packages/wetty-exts.md#installing-the-openssh-package-later).
 
-**Upgrading from 1.0-5 or earlier:** the boot-up task you created by hand is deleted automatically if its command is unchanged. If you changed it, the log says so; delete it in Task Scheduler.
+
 
 ## How it stays safe
 
